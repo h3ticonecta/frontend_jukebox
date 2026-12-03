@@ -499,7 +499,7 @@ function JukeboxApp() {
   }, [showCreditToast]);
 
   const applyInsertedAmount = useCallback(
-    async (quantidade, { toastMessage, valorInserido } = {}) => {
+    async (quantidade, { valorInserido } = {}) => {
       const qtd = Math.max(0, Math.round(Number(quantidade) || 0));
       if (!qtd) return;
       const valorPago = Number(valorInserido);
@@ -508,9 +508,6 @@ function JukeboxApp() {
       const next = addCredits(qtd);
       setCredits(next);
       addBillingEvent({ type: 'credito', valor: totalSessao, creditos: qtd });
-      showCreditToast(
-        toastMessage ?? (qtd === 1 ? undefined : `+${qtd} créditos inseridos`)
-      );
 
       if (!roletaConfigRef.current && token) {
         try {
@@ -529,7 +526,7 @@ function JukeboxApp() {
       if (session.timer) window.clearTimeout(session.timer);
       session.timer = window.setTimeout(closeRoletaSession, ROLETA_SESSION_MS);
     },
-    [token, showCreditToast, closeRoletaSession, applyRoletaInsercao]
+    [token, closeRoletaSession, applyRoletaInsercao]
   );
 
   const registrarInsercaoFisicaCore = useCallback(
@@ -551,16 +548,7 @@ function JukeboxApp() {
           );
           return;
         }
-        const label =
-          origem === 'cedula' || origem === 'nota'
-            ? 'cédula'
-            : origem === 'moeda'
-              ? 'moeda'
-              : String(origem);
-        await applyInsertedAmount(qtd, {
-          toastMessage: `+${qtd} crédito${qtd > 1 ? 's' : ''} (${label})`,
-          valorInserido: valorNum,
-        });
+        await applyInsertedAmount(qtd, { valorInserido: valorNum });
       } catch (err) {
         setActionError(mapUserFacingApiError(err, 'Erro ao registrar crédito'));
       }
@@ -637,7 +625,6 @@ function JukeboxApp() {
         return next;
       });
       addBillingEvent({ type: 'credito', valor: valorReais, creditos: credits });
-      showCreditToast(`R$ ${valorReais},00 inserido → +${credits} créditos!`);
 
       if (!roletaConfigRef.current) {
         try {
@@ -658,7 +645,6 @@ function JukeboxApp() {
     [
       token,
       refreshCreditosTabela,
-      showCreditToast,
       applyRoletaInsercao,
       closeRoletaSession,
     ]
@@ -701,10 +687,7 @@ function JukeboxApp() {
       }
 
       if (cobrancaId != null) pixCreditoProcessadosRef.current.add(cobrancaId);
-      applyInsertedAmount(qtd, {
-        toastMessage: `+${qtd} crédito${qtd > 1 ? 's' : ''} via PIX`,
-        valorInserido: valor || qtd,
-      });
+      applyInsertedAmount(qtd, { valorInserido: valor || qtd });
     },
     [applyInsertedAmount, refreshCreditosTabela, token]
   );

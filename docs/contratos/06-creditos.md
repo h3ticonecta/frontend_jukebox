@@ -3,7 +3,7 @@
 ## Componentes frontend
 
 - `src/components/jukebox/PlayerBar.jsx` — saldo + botão inserir
-- `src/components/shared/CreditToast.jsx` — confirmação "+1 crédito inserido"
+- `src/components/shared/CreditToast.jsx` — aviso opcional (ex.: bônus roleta); **sem** toast em moeda/cédula/noteiro/PIX — só o saldo no rodapé
 - `src/App.jsx` — `handleInsertCredit()`, `registrarInsercaoFisica()`, tabela `buildValorCreditosMap`
 - `src/lib/creditosConcedidos.js` — `resolveCreditosConcedidos()` (moeda, cédula, PIX)
 - `src/lib/storage.js` — saldo em `localStorage`
@@ -20,7 +20,8 @@ Créditos são a moeda para tocar músicas. O backend **registra inserções**; 
 | Inserir moeda (botão / tecla — R$ 1,00) | ✅ |
 | Inserir cédula (`origem: cedula`, valor em reais) | ✅ API + `window.jukeboxRegistrarCredito` |
 | Créditos conforme tabela Django (contrato 14) | ✅ |
-| Toast de confirmação | ✅ |
+| Toast ao inserir créditos | ❌ (saldo no rodapé) |
+| Toast bônus roleta (+50%) | ✅ |
 | Débito ao tocar (1 crédito) | ✅ |
 | Débito ao adicionar à fila (1 crédito por item) | ✅ |
 | `GET` saldo no backend | ❌ Não existe |
@@ -103,8 +104,8 @@ Funções: `getCreditsBalance()`, `addCredits()`, `deductCredits()` em `src/lib/
 
 | Estado | Elemento |
 |--------|----------|
-| `credits` | Número ao lado do ícone `Coins` no rodapé |
-| Toast visível | Canto inferior esquerdo, 3 segundos |
+| `credits` | Número ao lado do ícone `Coins` no rodapé (atualiza ao inserir) |
+| `creditToastVisible` | Só bônus roleta; canto inferior esquerdo, ~3 s |
 
 ---
 
