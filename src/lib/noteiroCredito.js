@@ -2,7 +2,7 @@ import { creditosParaValorEmReais } from './creditosConcedidos';
 import { eventMatchesTecla } from './keyboard';
 
 /** Máximo entre um pulso e o próximo para formar uma única inserção (noteiro). */
-export const NOTEIRO_PULSE_GAP_MS = 1200;
+export const NOTEIRO_PULSE_GAP_MS = 3000;
 
 /** Inserção lenta isolada: 1 pulso = R$ 1 = 1 crédito (sem bônus de faixa). */
 export const NOTEIRO_CREDITO_PULSO_LENTO = 1;

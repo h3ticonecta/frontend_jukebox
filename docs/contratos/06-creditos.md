@@ -61,7 +61,7 @@ Exemplo com tabela padrão: moeda R$ 1,00 sem linha na tabela → 0 créditos e 
 
 | Origem | `origem` no POST | Comportamento |
 |--------|------------------|---------------|
-| Pulsos do **noteiro** (tecla `noteiro`, padrão **Z**) | `nota` | 1 pulso = R$ 1; pulsos &lt; **1,2 s** entre si = uma inserção (créditos pela tabela). Pulso lento isolado: **1 crédito** sem bônus. Ver `src/hooks/useNoteiroCredito.js`. |
+| Pulsos do **noteiro** (tecla `noteiro`, padrão **Z**) | `nota` | 1 pulso = R$ 1; pulsos com intervalo &lt; **3 s** entre si = uma inserção (créditos pela tabela). Pulso lento isolado: **1 crédito** sem bônus. Ver `NOTEIRO_PULSE_GAP_MS` em `src/lib/noteiroCredito.js`. |
 | Clique no ícone de moedas (`PlayerBar`) | `moeda` | `POST` com `valor: 1.00`; créditos = tabela/API |
 | Tecla `credito` (padrão K) | `moeda` | Idem |
 | Aceitador de cédulas / integração | `cedula` ou `nota` | `window.jukeboxRegistrarCredito(valorReais, 'cedula')` — pulsos na mesma janela (~500 ms) são **somados** em um único POST (ex.: 5× R$ 1 → R$ 5 → faixa de 7 créditos). Moeda continua 1 pulso = R$ 1. |

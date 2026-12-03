@@ -6,7 +6,7 @@ import {
 
 /**
  * Noteiro (R$ 1 por pulso na tecla configurada, padrão Z).
- * Agrupa pulsos em janelas de 1,2 s; ao fechar, chama onFechamento(pulsos).
+ * Agrupa pulsos em janelas de 3 s; ao fechar, chama onFechamento(pulsos).
  */
 export function useNoteiroCredito({ teclas = [], enabled = true, onFechamento }) {
   const pulsosRef = useRef(0);
