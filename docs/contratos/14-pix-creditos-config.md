@@ -6,18 +6,19 @@
 ## Componentes frontend
 
 - `src/api/pagamentos.js` — `fetchPixCreditoOpcoes()`, CRUD admin, `resolvePixCreditosConcedidos()`
+- `src/lib/creditosConcedidos.js` — `buildValorCreditosMap()`, `resolveCreditosConcedidos()` (moeda, cédula, PIX)
 - `src/components/jukebox/PixModal.jsx` — botões a partir de `GET .../opcoes/` (`R$ X → N créditos`)
-- `src/App.jsx` — `handlePixApproved()` credita `quantidade_creditos` (não o valor em reais)
+- `src/App.jsx` — `refreshCreditosTabela()`, `registrarInsercaoFisica()`, `handlePixApproved()`; `window.jukeboxRegistrarCredito(valor, origem)` para cédulas
 - `src/components/admin/AdminPixCreditosTab.jsx` — aba **PIX créditos** no painel `#/admin`
 - `src/components/admin/AdminDashboard.jsx` — navegação da aba
 
 ## Descrição
 
-Define os **valores PIX** oferecidos no modal da jukebox (ex.: R$ 5, R$ 10, …) e a **quantidade de créditos** concedida na máquina quando o pagamento é aprovado.
+Define os **valores em reais** (botões PIX e referência para moeda/cédula) e a **quantidade de créditos** concedida na máquina para **PIX, moeda e cédula**.
 
 Editável no painel `#/admin` (aba **PIX créditos**) e no **Django Admin** → **Pagamentos** → **créditos (configuração)** (item abaixo de *Contas Mercado Pago*).
 
-A relação **R$ 1 = 1 crédito não é fixa** neste fluxo — só a tabela do backend vale. Moedas físicas continuam 1:1 (contrato [06](./06-creditos.md)).
+A relação **R$ 1 = 1 crédito não é fixa** — só a tabela do backend (e `creditos_concedidos` nas respostas) vale para as três modalidades (contrato [06](./06-creditos.md)).
 
 ### PostgreSQL (backend)
 

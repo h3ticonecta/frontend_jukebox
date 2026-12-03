@@ -4,7 +4,8 @@
 
 - `src/components/jukebox/PlayerBar.jsx` — saldo + botão inserir
 - `src/components/shared/CreditToast.jsx` — confirmação "+1 crédito inserido"
-- `src/App.jsx` — `handleInsertCredit()`
+- `src/App.jsx` — `handleInsertCredit()`, `registrarInsercaoFisica()`, tabela `buildValorCreditosMap`
+- `src/lib/creditosConcedidos.js` — `resolveCreditosConcedidos()` (moeda, cédula, PIX)
 - `src/lib/storage.js` — saldo em `localStorage`
 
 ## Descrição
@@ -16,8 +17,9 @@ Créditos são a moeda para tocar músicas. O backend **registra inserções**; 
 | Funcionalidade | Status |
 |----------------|--------|
 | Exibição no rodapé | ✅ |
-| Inserir 1 crédito (botão) | ✅ |
-| Inserir via tecla configurada | ✅ |
+| Inserir moeda (botão / tecla — R$ 1,00) | ✅ |
+| Inserir cédula (`origem: cedula`, valor em reais) | ✅ API + `window.jukeboxRegistrarCredito` |
+| Créditos conforme tabela Django (contrato 14) | ✅ |
 | Toast de confirmação | ✅ |
 | Débito ao tocar (1 crédito) | ✅ |
 | Débito ao adicionar à fila (1 crédito por item) | ✅ |
@@ -44,22 +46,27 @@ Authorization: Maquina <token>
 
 #### Response `200 OK`
 
-Registro criado no backend. O front incrementa o saldo local:
+Registro criado no backend. O front usa `creditos_concedidos` (ou equivalente) na resposta; se ausente, consulta a tabela valor→créditos de `GET /pagamentos/pix-creditos/opcoes/` (contrato [14](./14-pix-creditos-config.md)):
 
 ```javascript
-addCredits(1)  // localStorage: jukebox_credits_balance
-showCreditToast()  // "+1 crédito inserido"
+const qtd = resolveCreditosConcedidos(data, { valorReais: valor, tabelaPorValor })
+addCredits(qtd)
 ```
+
+Exemplo com tabela padrão: moeda R$ 1,00 sem linha na tabela → 0 créditos e mensagem de erro; cédula R$ 5,00 → 7 créditos.
 
 ---
 
 ## Fluxos de inserção
 
-| Origem | Comportamento |
-|--------|---------------|
-| Clique no ícone de moedas (`PlayerBar`) | Insere R$ 1,00 (1 crédito) direto |
-| Tecla `credito` (padrão K) | Mesmo fluxo |
-| CTA **Pagar com PIX** (centro do rodapé) | Modal de valor → QR Mercado Pago — contratos [13](./13-pix-mercadopago.md) e [14](./14-pix-creditos-config.md). Backend lança `origem: pix` com `creditos_concedidos`; o front soma essa quantidade no saldo local (R$ 1 = 1 crédito **não** vale neste fluxo). |
+| Origem | `origem` no POST | Comportamento |
+|--------|------------------|---------------|
+| Clique no ícone de moedas (`PlayerBar`) | `moeda` | `POST` com `valor: 1.00`; créditos = tabela/API |
+| Tecla `credito` (padrão K) | `moeda` | Idem |
+| Aceitador de cédulas / integração | `cedula` | `window.jukeboxRegistrarCredito(valorReais, 'cedula')` ou `registrarInsercaoFisica` |
+| CTA **Pagar com PIX** (centro do rodapé) | (backend `pix`) | Modal → QR — contratos [13](./13-pix-mercadopago.md) e [14](./14-pix-creditos-config.md). Sem `POST /creditos/` no front após aprovação. |
+
+A tabela no Django define **quantos créditos** cada valor em reais concede para **moeda, cédula e PIX** (mesmo mapa no front após login e ao abrir o modal PIX).
 
 ---
 
@@ -160,6 +167,5 @@ Se a rede falhar (exceto 401), fallback local `jukebox_billing_events`.
 ## Pendências
 
 - [ ] Endpoint `GET` de saldo sincronizado com backend
-- [ ] Valores de crédito (moeda) configuráveis por máquina
-- [x] Valores PIX → créditos configuráveis — contrato [14](./14-pix-creditos-config.md)
+- [x] Valores moeda / cédula / PIX → créditos (tabela contrato [14](./14-pix-creditos-config.md))
 - [x] Fluxo LEITURA / faturamento (`GET /api/v1/maquinas/leitura/`)

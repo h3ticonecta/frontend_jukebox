@@ -1,4 +1,5 @@
 import { apiRequest } from './client';
+import { resolveCreditosConcedidos as resolveCreditosConcedidosCore } from '../lib/creditosConcedidos';
 import { getMaquinaInfo, getMaquinaToken } from '../lib/storage';
 
 /**
@@ -20,11 +21,11 @@ import { getMaquinaInfo, getMaquinaToken } from '../lib/storage';
 export const PIX_QR_EXPIRY_SECONDS = 5 * 60;
 
 export const PIX_CREDITOS_PADRAO = [
-  { id: 'padrao-5', valor_pix: '5.00', valor_pix_numero: 5, quantidade_creditos: 5, ordem: 1, ativo: true },
-  { id: 'padrao-10', valor_pix: '10.00', valor_pix_numero: 10, quantidade_creditos: 10, ordem: 2, ativo: true },
-  { id: 'padrao-20', valor_pix: '20.00', valor_pix_numero: 20, quantidade_creditos: 20, ordem: 3, ativo: true },
-  { id: 'padrao-50', valor_pix: '50.00', valor_pix_numero: 50, quantidade_creditos: 50, ordem: 4, ativo: true },
-  { id: 'padrao-100', valor_pix: '100.00', valor_pix_numero: 100, quantidade_creditos: 100, ordem: 5, ativo: true },
+  { id: 'padrao-5', valor_pix: '5.00', valor_pix_numero: 5, quantidade_creditos: 7, ordem: 1, ativo: true },
+  { id: 'padrao-10', valor_pix: '10.00', valor_pix_numero: 10, quantidade_creditos: 14, ordem: 2, ativo: true },
+  { id: 'padrao-20', valor_pix: '20.00', valor_pix_numero: 20, quantidade_creditos: 28, ordem: 3, ativo: true },
+  { id: 'padrao-50', valor_pix: '50.00', valor_pix_numero: 50, quantidade_creditos: 56, ordem: 4, ativo: true },
+  { id: 'padrao-100', valor_pix: '100.00', valor_pix_numero: 100, quantidade_creditos: 112, ordem: 5, ativo: true },
 ];
 function resolveMaquinaToken(token) {
   const raw = token || getMaquinaToken();
@@ -186,15 +187,16 @@ export function parsePixOpcoes(data, { onlyActive = true } = {}) {
     .sort((a, b) => a.ordem - b.ordem || a.valor_pix_numero - b.valor_pix_numero);
 }
 
-export function resolvePixCreditosConcedidos(cobranca, fallback = 0) {
-  const candidates = [cobranca?.quantidade_creditos, cobranca?.creditos_concedidos, fallback];
-  for (const candidate of candidates) {
-    const n = Math.round(Number(candidate));
-    if (Number.isFinite(n) && n > 0) return n;
-  }
-  const valor = Math.round(Number(cobranca?.valor_numero ?? cobranca?.valor) || 0);
-  return valor > 0 ? valor : 0;
+/** @deprecated Preferir `resolveCreditosConcedidos` de `src/lib/creditosConcedidos.js`. */
+export function resolvePixCreditosConcedidos(cobranca, fallback = 0, extra = {}) {
+  return resolveCreditosConcedidosCore(cobranca, {
+    valorReais: Number(cobranca?.valor_numero ?? cobranca?.valor) || 0,
+    fallback,
+    ...extra,
+  });
 }
+
+export { buildValorCreditosMap, resolveCreditosConcedidos } from '../lib/creditosConcedidos';
 
 export async function fetchPixCreditoOpcoes(token) {
   const data = await apiRequest('/api/v1/pagamentos/pix-creditos/opcoes/', {

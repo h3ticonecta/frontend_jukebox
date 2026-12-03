@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CREDITS_PER_SONG } from './api/config';
 import { registrarCredito, registrarMusicaTocada } from './api/maquinas';
-import { resolvePixCreditosConcedidos } from './api/pagamentos';
+import {
+  PIX_CREDITOS_PADRAO,
+  buildValorCreditosMap,
+  fetchPixCreditoOpcoes,
+  resolveCreditosConcedidos,
+} from './api/pagamentos';
 import { fetchRoletaMaquina } from './api/roleta';
 import { addBillingEvent } from './lib/billing';
 import {
@@ -82,6 +87,7 @@ function JukeboxApp() {
   const resumeQueuePlaybackRef = useRef(null);
   const roletaConfigRef = useRef(null);
   const roletaSessionRef = useRef({ total: 0, girosGranted: 0, timer: null });
+  const creditosTabelaRef = useRef(buildValorCreditosMap(PIX_CREDITOS_PADRAO));
   const pixModalRef = useRef(null);
   queueRef.current = queue;
   tracksRef.current = library.tracks;
@@ -396,6 +402,20 @@ function JukeboxApp() {
     };
   }, [token]);
 
+  const refreshCreditosTabela = useCallback(async () => {
+    if (!token) return;
+    try {
+      const opcoes = await fetchPixCreditoOpcoes(token);
+      creditosTabelaRef.current = buildValorCreditosMap(opcoes);
+    } catch {
+      creditosTabelaRef.current = buildValorCreditosMap(PIX_CREDITOS_PADRAO);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void refreshCreditosTabela();
+  }, [refreshCreditosTabela]);
+
   const refreshRoletaConfig = useCallback(async () => {
     if (!token) return;
     try {
@@ -482,28 +502,69 @@ function JukeboxApp() {
     [token, showCreditToast, closeRoletaSession, applyRoletaInsercao]
   );
 
-  const handleInsertCredit = useCallback(async () => {
-    if (!token) return;
-    setActionError(null);
-    try {
-      await registrarCredito(token, { valor: 1, origem: 'moeda' });
-      await applyInsertedAmount(1);
-    } catch (err) {
-      setActionError(mapUserFacingApiError(err, 'Erro ao registrar crédito'));
-    }
-  }, [token, applyInsertedAmount]);
+  const registrarInsercaoFisica = useCallback(
+    async (valor, origem = 'moeda') => {
+      const valorNum = Number(Number(valor).toFixed(2));
+      if (!token || valorNum <= 0) return;
+      setActionError(null);
+      try {
+        const data = await registrarCredito(token, { valor: valorNum, origem });
+        const qtd = resolveCreditosConcedidos(data, {
+          valorReais: valorNum,
+          tabelaPorValor: creditosTabelaRef.current,
+        });
+        if (!qtd) {
+          setActionError(
+            'Créditos não definidos para este valor. Atualize a tabela no Django/admin e tente de novo.'
+          );
+          return;
+        }
+        const label =
+          origem === 'cedula' ? 'cédula' : origem === 'moeda' ? 'moeda' : String(origem);
+        await applyInsertedAmount(qtd, {
+          toastMessage: `+${qtd} crédito${qtd > 1 ? 's' : ''} (${label})`,
+          valorInserido: valorNum,
+        });
+      } catch (err) {
+        setActionError(mapUserFacingApiError(err, 'Erro ao registrar crédito'));
+      }
+    },
+    [token, applyInsertedAmount]
+  );
+
+  const handleInsertCredit = useCallback(() => {
+    void registrarInsercaoFisica(1, 'moeda');
+  }, [registrarInsercaoFisica]);
+
+  useEffect(() => {
+    window.jukeboxRegistrarCredito = (valor, origem = 'moeda') => {
+      void registrarInsercaoFisica(valor, origem);
+    };
+    return () => {
+      delete window.jukeboxRegistrarCredito;
+    };
+  }, [registrarInsercaoFisica]);
 
   const handlePixApproved = useCallback(
     (cobranca) => {
-      const qtd = resolvePixCreditosConcedidos(cobranca);
+      const valor = Number(cobranca?.valor_numero ?? cobranca?.valor) || 0;
+      const qtd = resolveCreditosConcedidos(cobranca, {
+        valorReais: valor,
+        tabelaPorValor: creditosTabelaRef.current,
+      });
       if (!qtd) return;
       applyInsertedAmount(qtd, {
         toastMessage: `+${qtd} crédito${qtd > 1 ? 's' : ''} via PIX`,
-        valorInserido: Number(cobranca?.valor_numero ?? cobranca?.valor) || qtd,
+        valorInserido: valor || qtd,
       });
     },
     [applyInsertedAmount]
   );
+
+  const openPixModal = useCallback(() => {
+    void refreshCreditosTabela();
+    setPixOpen(true);
+  }, [refreshCreditosTabela]);
 
   const handleRoletaConsumeGiro = useCallback(() => {
     setRoletaGiros(addRoletaGiros(-1));
@@ -610,7 +671,7 @@ function JukeboxApp() {
     onVolume: (delta) => audio.adjustVolume(delta),
     onCancel: handleCancel,
     onPlayCd: handlePlayCd,
-    onOpenPix: () => setPixOpen(true),
+    onOpenPix: openPixModal,
   });
 
   const handleMachineAction = useCallback(
@@ -715,7 +776,7 @@ function JukeboxApp() {
             onNext={handlePlayNext}
             onVolumeChange={audio.setVolume}
             onInsertCredit={handleInsertCredit}
-            onOpenPix={() => setPixOpen(true)}
+            onOpenPix={openPixModal}
             pixFocused={keyboard.pixFocused && !pixOpen}
             onSeek={audio.seek}
           />
