@@ -148,12 +148,13 @@ function readEvents() {
   }
 }
 
-export function addBillingEvent({ type, valor = 0, creditos = 0 }) {
+export function addBillingEvent({ type, valor = 0, creditos = 0, origem = 'moeda' }) {
   const events = readEvents();
   events.push({
     type,
     valor: Number(valor) || 0,
     creditos: Number(creditos) || 0,
+    origem: String(origem || 'moeda').toLowerCase(),
     at: new Date().toISOString(),
   });
   localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
@@ -169,10 +170,23 @@ export function summarizeBillingEvents({ start, end }) {
     return true;
   });
 
+  const faturamentoPix = inRange.reduce((sum, event) => {
+    if (String(event.origem || '').toLowerCase() !== 'pix') return sum;
+    return sum + (Number(event.valor) || 0);
+  }, 0);
+  const faturamentoDinheiro = inRange.reduce((sum, event) => {
+    if (String(event.origem || '').toLowerCase() === 'pix') return sum;
+    return sum + (Number(event.valor) || 0);
+  }, 0);
+  const faturamento = faturamentoPix + faturamentoDinheiro;
+
   return {
-    faturamento: inRange.reduce((sum, event) => sum + (Number(event.valor) || 0), 0),
+    faturamento,
+    faturamento_pix: faturamentoPix,
+    faturamento_dinheiro: faturamentoDinheiro,
     creditos: inRange.reduce((sum, event) => sum + (Number(event.creditos) || 0), 0),
     transacoes: inRange.length,
+    tocadas: 0,
   };
 }
 
@@ -192,8 +206,14 @@ export function normalizeLeituraResponse(data) {
   const transacoesRaw =
     data.transacoes ?? data.total_transacoes ?? data.count ?? data.quantidade ?? creditos;
 
+  const faturamento = parseMoney(faturamentoRaw);
+  const pixRaw = data.faturamento_pix_numero ?? data.faturamento_pix;
+  const dinRaw = data.faturamento_dinheiro_numero ?? data.faturamento_dinheiro;
+
   return {
-    faturamento: parseMoney(faturamentoRaw),
+    faturamento,
+    faturamento_pix: parseMoney(pixRaw),
+    faturamento_dinheiro: parseMoney(dinRaw),
     creditos,
     transacoes: Number(transacoesRaw) || 0,
     tocadas: Number(data.tocadas) || 0,

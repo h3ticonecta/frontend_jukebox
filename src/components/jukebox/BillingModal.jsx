@@ -13,7 +13,14 @@ import {
 import { cn } from '../../lib/utils';
 import PeriodCalendar from './PeriodCalendar';
 
-const EMPTY_SUMMARY = { faturamento: 0, creditos: 0, transacoes: 0, tocadas: 0 };
+const EMPTY_SUMMARY = {
+  faturamento: 0,
+  faturamento_pix: 0,
+  faturamento_dinheiro: 0,
+  creditos: 0,
+  transacoes: 0,
+  tocadas: 0,
+};
 
 export default function BillingModal({ token, machineName, onClose }) {
   const now = new Date();
@@ -173,18 +180,33 @@ export default function BillingModal({ token, machineName, onClose }) {
               <DollarSign size={14} />
               Faturamento
             </div>
-            <p className="text-3xl font-display text-primary mt-2">
+            <p className="text-3xl font-display text-primary mt-2 tabular-nums">
               {loading ? '—' : formatBRL(summary.faturamento)}
             </p>
+            <div className="mt-3 pt-2 border-t border-primary/20 grid grid-cols-2 gap-2 text-[11px]">
+              <div>
+                <span className="text-muted-foreground block uppercase tracking-wide">PIX</span>
+                <span className="text-secondary font-medium tabular-nums">
+                  {loading ? '—' : formatBRL(summary.faturamento_pix)}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground block uppercase tracking-wide">Dinheiro</span>
+                <span className="text-foreground/90 font-medium tabular-nums">
+                  {loading ? '—' : formatBRL(summary.faturamento_dinheiro)}
+                </span>
+              </div>
+            </div>
           </div>
           <div className="rounded-xl border border-secondary/30 bg-secondary/5 px-4 py-3">
             <div className="flex items-center gap-2 text-secondary text-[11px] uppercase tracking-wider font-semibold">
               <Coins size={14} />
               Créditos
             </div>
-            <p className="text-3xl font-display text-secondary mt-2">
+            <p className="text-3xl font-display text-secondary mt-2 tabular-nums">
               {loading ? '—' : summary.creditos}
             </p>
+            <p className="text-[11px] text-muted-foreground mt-1">concedidos no período</p>
           </div>
         </div>
 

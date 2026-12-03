@@ -141,9 +141,11 @@ Aliases aceitos pelo backend: `inicio` / `fim` — o front envia **`data_inicio`
   "data_fim": "2026-09-14",
   "faturamento": "45.00",
   "faturamento_total": "45.00",
+  "faturamento_pix_numero": 20.0,
+  "faturamento_dinheiro_numero": 25.0,
   "valor": "45.00",
-  "creditos": 9,
-  "total_creditos": 9,
+  "creditos": 21,
+  "total_creditos": 21,
   "transacoes": 9,
   "count": 9,
   "tocadas": 32
@@ -152,13 +154,14 @@ Aliases aceitos pelo backend: `inicio` / `fim` — o front envia **`data_inicio`
 
 | UI | Campo |
 |----|--------|
-| Faturamento (R$) | `faturamento` / `faturamento_total` / `valor_total` / `valor` (`parseFloat`) |
-| Créditos | `creditos` / `total_creditos` / `creditos_inseridos` |
-| Transações | `transacoes` / `total_transacoes` / `count` / `quantidade` (fallback: `creditos`) |
+| Faturamento total (R$) | `faturamento` / `faturamento_total` / `valor_total` / `valor` (`parseFloat`) |
+| PIX / Dinheiro | `faturamento_pix_numero`, `faturamento_dinheiro_numero` (ou strings `faturamento_pix` / `faturamento_dinheiro`) |
+| Créditos concedidos | `creditos` / `total_creditos` / `creditos_inseridos` (soma `quantidade_creditos`) |
+| Transações | `transacoes` / `total_transacoes` / `count` / `quantidade` |
 | Nome da máquina | `nome_jukebox` |
 | Músicas tocadas (informativo) | `tocadas` — **não** entra no faturamento |
 
-Faturamento = soma em reais dos `POST /creditos/` no período. Créditos/transações = quantidade de inserções (1 POST = 1).
+Faturamento = soma em R$ dos registros no período; **PIX** vs **Dinheiro** espelham o painel admin. **Créditos** = soma concedida; **transações** = quantidade de `POST /creditos/`.
 
 `401` `{ "error": { "code": "UNAUTHORIZED", "message": "..." } }` — modal exibe a mensagem.
 

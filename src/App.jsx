@@ -499,7 +499,7 @@ function JukeboxApp() {
   }, [showCreditToast]);
 
   const applyInsertedAmount = useCallback(
-    async (quantidade, { valorInserido } = {}) => {
+    async (quantidade, { valorInserido, origem = 'moeda' } = {}) => {
       const qtd = Math.max(0, Math.round(Number(quantidade) || 0));
       if (!qtd) return;
       const valorPago = Number(valorInserido);
@@ -507,7 +507,7 @@ function JukeboxApp() {
 
       const next = addCredits(qtd);
       setCredits(next);
-      addBillingEvent({ type: 'credito', valor: totalSessao, creditos: qtd });
+      addBillingEvent({ type: 'credito', valor: totalSessao, creditos: qtd, origem });
 
       if (!roletaConfigRef.current && token) {
         try {
@@ -548,7 +548,7 @@ function JukeboxApp() {
           );
           return;
         }
-        await applyInsertedAmount(qtd, { valorInserido: valorNum });
+        await applyInsertedAmount(qtd, { valorInserido: valorNum, origem });
       } catch (err) {
         setActionError(mapUserFacingApiError(err, 'Erro ao registrar crédito'));
       }
@@ -624,7 +624,7 @@ function JukeboxApp() {
         setCreditsBalance(next);
         return next;
       });
-      addBillingEvent({ type: 'credito', valor: valorReais, creditos: credits });
+      addBillingEvent({ type: 'credito', valor: valorReais, creditos: credits, origem: 'nota' });
 
       if (!roletaConfigRef.current) {
         try {
@@ -687,7 +687,7 @@ function JukeboxApp() {
       }
 
       if (cobrancaId != null) pixCreditoProcessadosRef.current.add(cobrancaId);
-      applyInsertedAmount(qtd, { valorInserido: valor || qtd });
+      applyInsertedAmount(qtd, { valorInserido: valor || qtd, origem: 'pix' });
     },
     [applyInsertedAmount, refreshCreditosTabela, token]
   );
