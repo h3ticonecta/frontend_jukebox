@@ -86,8 +86,22 @@ function MachineRevenueCard({ item }) {
         {formatBRL(item.faturamento_numero ?? item.faturamento)}
       </p>
       <p className="text-xs text-muted-foreground mt-1 tabular-nums">
-        {Number(item.creditos) || 0} crédito(s)
+        {Number(item.creditos) || 0} crédito(s) concedidos
       </p>
+      <div className="mt-3 pt-2 border-t border-border/60 grid grid-cols-2 gap-2 text-[11px]">
+        <div>
+          <span className="text-muted-foreground block uppercase tracking-wide">PIX</span>
+          <span className="text-secondary font-medium tabular-nums">
+            {formatBRL(item.faturamento_pix_numero ?? item.faturamento_pix ?? 0)}
+          </span>
+        </div>
+        <div>
+          <span className="text-muted-foreground block uppercase tracking-wide">Dinheiro</span>
+          <span className="text-foreground/90 font-medium tabular-nums">
+            {formatBRL(item.faturamento_dinheiro_numero ?? item.faturamento_dinheiro ?? 0)}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

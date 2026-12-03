@@ -68,7 +68,8 @@ Query enviada pelo front (`fetchPainelAdministrativo`):
 | `resumo.creditos_vendidos` | Card "Créditos Vendidos" |
 | `resumo.musicas_tocadas` | Card "Músicas Tocadas" |
 | `resumo.maquinas_ativas` | Card "Máquinas Ativas" |
-| `faturamento_por_maquina[]` | Cards por máquina: `nome_jukebox`, `faturamento_numero` em R$, `creditos`, ponto de status `is_active` |
+| `faturamento_por_maquina[]` | Cards por máquina: `nome_jukebox`, `faturamento_numero` (total R$), `faturamento_pix_numero`, `faturamento_dinheiro_numero`, `creditos` (soma `quantidade_creditos`), `transacoes`, ponto de status `is_active` |
+| `resumo.faturamento_pix_total_numero` / `faturamento_dinheiro_total_numero` | Totais globais (opcional no UI; disponíveis na API) |
 | `grafico_faturamento_por_maquina[]` | Barras horizontais: rótulo `nome_jukebox`, largura proporcional a `valor` / máx, valor em R$ à direita |
 | `maquinas_opcoes[]` | Opções do combo de máquinas (`id` + `nome_jukebox`) |
 

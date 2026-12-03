@@ -28,6 +28,8 @@ export function buildPainelPrintHtml(painel, { periodoLabel, maquinaLabel, statu
       (item) => `<tr>
         <td>${escapeHtml(item.nome_jukebox)}</td>
         <td class="num">${money(item.faturamento_numero ?? item.faturamento)}</td>
+        <td class="num">${money(item.faturamento_pix_numero ?? item.faturamento_pix ?? 0)}</td>
+        <td class="num">${money(item.faturamento_dinheiro_numero ?? item.faturamento_dinheiro ?? 0)}</td>
         <td class="num">${Number(item.creditos) || 0}</td>
         <td>${item.is_active ? 'Ativa' : 'Inativa'}</td>
       </tr>`
@@ -71,10 +73,10 @@ export function buildPainelPrintHtml(painel, { periodoLabel, maquinaLabel, statu
   <h2>Faturamento por Máquina</h2>
   <table>
     <thead>
-      <tr><th>Máquina</th><th>Faturamento</th><th>Créditos</th><th>Status</th></tr>
+      <tr><th>Máquina</th><th>Total</th><th>PIX</th><th>Dinheiro</th><th>Créditos</th><th>Status</th></tr>
     </thead>
     <tbody>
-      ${rows || '<tr><td colspan="4">Sem dados no período</td></tr>'}
+      ${rows || '<tr><td colspan="6">Sem dados no período</td></tr>'}
     </tbody>
   </table>
 </body>
