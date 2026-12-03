@@ -17,6 +17,7 @@ import {
 import { fetchPainelAdministrativo } from '../../api/painel';
 import AdminPixCreditosTab from './AdminPixCreditosTab';
 import AdminRoletaTab from './AdminRoletaTab';
+import AdminUsuariosTab from './AdminUsuariosTab';
 import { formatBRL, formatCustomPeriodLabel, toIsoDate } from '../../lib/billing';
 import { exportPainelPdf } from '../../lib/painelPrint';
 import { getAdminUsername } from '../../lib/storage';
@@ -41,7 +42,7 @@ const TABS = [
   { id: 'maquinas', label: 'Máquinas', icon: MonitorCog, enabled: false },
   { id: 'roleta', label: 'Roleta', icon: Dices, enabled: true },
   { id: 'pix-creditos', label: 'PIX créditos', icon: QrCode, enabled: true },
-  { id: 'usuarios', label: 'Usuários', icon: Users, enabled: false },
+  { id: 'usuarios', label: 'Usuários', icon: Users, enabled: true },
 ];
 
 function SummaryCard({ icon: Icon, label, value, tone }) {
@@ -487,6 +488,13 @@ export default function AdminDashboard({ token, onLogout }) {
 
         {activeTab === 'pix-creditos' && (
           <AdminPixCreditosTab
+            token={token}
+            onAuthError={() => onLogout('Sessão do administrador expirada. Entre novamente.')}
+          />
+        )}
+
+        {activeTab === 'usuarios' && (
+          <AdminUsuariosTab
             token={token}
             onAuthError={() => onLogout('Sessão do administrador expirada. Entre novamente.')}
           />

@@ -7,6 +7,8 @@
 - `src/components/admin/AdminDashboard.jsx` — dashboard (cards, filtros, gráfico) + navegação por abas
 - `src/components/admin/AdminRoletaTab.jsx` — aba **Roleta** (editor do contrato 12)
 - `src/components/admin/AdminPixCreditosTab.jsx` — aba **PIX créditos** (editor do contrato 14)
+- `src/components/admin/AdminUsuariosTab.jsx` — aba **Usuários** (contrato [15](./15-usuarios-painel.md))
+- `src/api/usuariosPainel.js` — CRUD `/api/v1/usuarios-painel/`
 - `src/api/painel.js` — `fetchPainelAdministrativo()`
 - `src/api/auth.js` — `loginAdmin()` (POST `/api/v1/auth/token/`)
 - `src/lib/storage.js` — `getAdminToken()`, `setAdminSession()`, `clearAdminSession()`
@@ -31,7 +33,8 @@ Página **Painel Administrativo** acessível pela rota SPA `/#/admin`, com auten
 | Logout + tratamento de 401 (sessão expirada) | ✅ |
 | Aba **Roleta** (editor de configuração da roleta por máquina) | ✅ — contrato [12](./12-roleta.md) |
 | Aba **PIX créditos** (valores PIX → créditos) | ✅ — contrato [14](./14-pix-creditos-config.md) |
-| Abas Máquinas / Usuários | ⏳ Em breve (badge na UI) |
+| Aba **Usuários** (cadastro do painel) | ✅ — contrato [15](./15-usuarios-painel.md) |
+| Aba Máquinas | ⏳ Em breve (badge na UI) |
 
 ---
 

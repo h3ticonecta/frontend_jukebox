@@ -33,6 +33,7 @@ Sempre que alterar comportamento de integração, API, UI do jukebox ou regras d
 | Roleta | `12-roleta.md` |
 | PIX (QR Mercado Pago) | `13-pix-mercadopago.md` |
 | PIX créditos (valores) | `14-pix-creditos-config.md` |
+| Usuários painel admin | `15-usuarios-painel.md` |
 
 Índice e status geral: `docs/README.md`.
 

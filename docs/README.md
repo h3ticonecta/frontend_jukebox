@@ -35,6 +35,7 @@ Cada contrato documenta:
 | 12 | Roleta (config + jogo) | [12-roleta.md](./contratos/12-roleta.md) | ✅ Integrado |
 | 13 | PIX Mercado Pago | [13-pix-mercadopago.md](./contratos/13-pix-mercadopago.md) | ✅ Integrado |
 | 14 | Configuração de créditos PIX | [14-pix-creditos-config.md](./contratos/14-pix-creditos-config.md) | ✅ Integrado |
+| 15 | Usuários do painel admin | [15-usuarios-painel.md](./contratos/15-usuarios-painel.md) | ✅ Integrado |
 
 ## Status geral (atualizado)
 
@@ -89,3 +90,4 @@ Cada contrato documenta:
 | Roleta (configuração + jogo) | [12](./contratos/12-roleta.md) |
 | PIX (QR Mercado Pago) | [13](./contratos/13-pix-mercadopago.md) |
 | PIX — valores e créditos | [14](./contratos/14-pix-creditos-config.md) |
+| Usuários do painel `#/admin` | [15](./contratos/15-usuarios-painel.md) |
