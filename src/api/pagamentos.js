@@ -21,6 +21,7 @@ import { getMaquinaInfo, getMaquinaToken } from '../lib/storage';
 export const PIX_QR_EXPIRY_SECONDS = 5 * 60;
 
 export const PIX_CREDITOS_PADRAO = [
+  { id: 'padrao-1', valor_pix: '1.00', valor_pix_numero: 1, quantidade_creditos: 3, ordem: 0, ativo: true },
   { id: 'padrao-5', valor_pix: '5.00', valor_pix_numero: 5, quantidade_creditos: 7, ordem: 1, ativo: true },
   { id: 'padrao-10', valor_pix: '10.00', valor_pix_numero: 10, quantidade_creditos: 14, ordem: 2, ativo: true },
   { id: 'padrao-20', valor_pix: '20.00', valor_pix_numero: 20, quantidade_creditos: 28, ordem: 3, ativo: true },
@@ -161,7 +162,7 @@ export function mapPixError(err) {
 
 export function normalizePixOpcao(raw, index = 0) {
   const valor = Number(raw?.valor_pix_numero ?? raw?.valor_pix ?? 0);
-  const creditos = Math.max(0, Math.round(Number(raw?.quantidade_creditos ?? valor) || 0));
+  const creditos = Math.max(0, Math.round(Number(raw?.quantidade_creditos) || 0));
   return {
     id: raw?.id ?? `local-${index}`,
     valor_pix: raw?.valor_pix ?? (Number.isFinite(valor) ? valor.toFixed(2) : '0.00'),
@@ -199,7 +200,11 @@ export function resolvePixCreditosConcedidos(cobranca, fallback = 0, extra = {})
 export {
   MOEDA_VALOR_REAIS,
   MIN_VALOR_PIX_MODAL,
+  PIX_CREDITOS_SETTLE_MS,
   buildValorCreditosMap,
+  creditosParaValorEmReais,
+  creditosPorMoeda,
+  delay,
   filterOpcoesParaModalPix,
   inferirCreditosMoeda,
   resolveCreditosConcedidos,

@@ -154,6 +154,7 @@ export default function PlayerBar({
   duration = null,
   volume = 100,
   credits,
+  creditosPorMoeda = 0,
   queueCount,
   onTogglePlay,
   onPrevious,
@@ -181,6 +182,11 @@ export default function PlayerBar({
             <Coins size={24} className="text-primary" />
             <span className="text-xl font-display text-primary neon-glow-amber font-bold">{credits}</span>
             <span className="text-xs text-muted-foreground">créditos</span>
+            {creditosPorMoeda > 0 && (
+              <span className="text-[10px] leading-tight text-muted-foreground whitespace-nowrap">
+                +{creditosPorMoeda} créditos (moeda)
+              </span>
+            )}
           </button>
           <PixCtaButton onClick={onOpenPix} focused={pixFocused} />
           <div className="justify-self-end">
@@ -206,6 +212,11 @@ export default function PlayerBar({
               >
                 <Coins className="text-primary" size={22} />
                 <span className="text-lg font-display text-primary neon-glow-amber font-bold">{credits}</span>
+                {creditosPorMoeda > 0 && (
+                  <span className="text-[10px] leading-tight text-muted-foreground whitespace-nowrap hidden sm:inline">
+                    +{creditosPorMoeda} (moeda)
+                  </span>
+                )}
               </button>
 
               <VinylThumb cover={currentSong.cover || currentSong.cover_url} isSpinning={isPlaying} />

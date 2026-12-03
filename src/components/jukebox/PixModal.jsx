@@ -1,7 +1,8 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Loader2, QrCode, X } from 'lucide-react';
 import {
   PIX_CREDITOS_PADRAO,
+  buildValorCreditosMap,
   criarPixQrCode,
   fetchPixCreditoOpcoes,
   filterOpcoesParaModalPix,
@@ -129,6 +130,13 @@ const PixModal = forwardRef(function PixModal({ token, onApproved, onClose, onRe
   const selected = opcoes.find((item) => String(item.id) === String(selectedId)) || opcoes[0] || null;
   const valor = selected?.valor_pix_numero ?? 0;
   const creditosOpcao = selected?.quantidade_creditos ?? 0;
+  const tabelaCreditos = useMemo(() => buildValorCreditosMap(opcoes), [opcoes]);
+
+  const resolverCreditosPix = useCallback(
+    (data, hint) =>
+      resolvePixCreditosConcedidos(data, hint, { tabelaPorValor: tabelaCreditos }),
+    [tabelaCreditos]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -179,7 +187,7 @@ const PixModal = forwardRef(function PixModal({ token, onApproved, onClose, onRe
           valor: Number(amount),
           descricao: 'Créditos jukebox',
         });
-        const creditos = resolvePixCreditosConcedidos(data, lastCreditosRef.current);
+        const creditos = resolverCreditosPix(data, lastCreditosRef.current);
         lastCreditosRef.current = creditos;
         setCobranca(withPixExpiry({ ...data, quantidade_creditos: creditos }));
         setStep('qr');
@@ -190,7 +198,7 @@ const PixModal = forwardRef(function PixModal({ token, onApproved, onClose, onRe
         setLoading(false);
       }
     },
-    [token]
+    [token, resolverCreditosPix]
   );
 
   useEffect(() => {
@@ -203,7 +211,7 @@ const PixModal = forwardRef(function PixModal({ token, onApproved, onClose, onRe
       try {
         const data = await sincronizarPix(token, id);
         if (cancelled) return;
-        const creditos = resolvePixCreditosConcedidos(data, lastCreditosRef.current);
+        const creditos = resolverCreditosPix(data, lastCreditosRef.current);
         lastCreditosRef.current = creditos;
         setCobranca((prev) =>
           withPixExpiry(
@@ -275,7 +283,7 @@ const PixModal = forwardRef(function PixModal({ token, onApproved, onClose, onRe
   );
   const failed = pixStatusKind(cobranca?.status) === 'falhou';
   const hasRetry = expired || failed;
-  const creditosQr = resolvePixCreditosConcedidos(cobranca, lastCreditosRef.current || creditosOpcao);
+  const creditosQr = resolverCreditosPix(cobranca, lastCreditosRef.current || creditosOpcao);
 
   useEffect(() => {
     if (step !== 'qr' || !hasRetry) return;

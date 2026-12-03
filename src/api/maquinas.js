@@ -1,3 +1,4 @@
+import { origemCreditoParaApi } from '../lib/insercaoFisicaAgregada';
 import { apiRequest } from './client';
 
 export async function fetchMaquinaConfig(token) {
@@ -8,7 +9,7 @@ export async function registrarCredito(token, { valor, origem = 'moeda', observa
   return apiRequest('/api/v1/maquinas/creditos/', {
     method: 'POST',
     token,
-    body: { valor, origem, observacao },
+    body: { valor, origem: origemCreditoParaApi(origem), observacao },
   });
 }
 

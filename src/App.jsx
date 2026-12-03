@@ -3,9 +3,13 @@ import { CREDITS_PER_SONG } from './api/config';
 import { registrarCredito, registrarMusicaTocada } from './api/maquinas';
 import {
   PIX_CREDITOS_PADRAO,
+  PIX_CREDITOS_SETTLE_MS,
   buildValorCreditosMap,
+  creditosPorMoeda,
+  delay,
   fetchPixCreditoOpcoes,
   resolveCreditosConcedidos,
+  sincronizarPix,
 } from './api/pagamentos';
 import { fetchRoletaMaquina } from './api/roleta';
 import { addBillingEvent } from './lib/billing';
@@ -40,6 +44,10 @@ import {
   setSessionQueue,
 } from './lib/storage';
 import { mapUserFacingApiError, normalizeErrorMessage } from './lib/apiErrors';
+import {
+  criarBufferInsercaoAgregada,
+  deveAgregarInsercaoFisica,
+} from './lib/insercaoFisicaAgregada';
 import { syncQueueMediaCache } from './lib/queueMediaCache';
 import MachineLoginCard from './components/auth/MachineLoginCard';
 import AdminPage from './components/admin/AdminPage';
@@ -88,6 +96,12 @@ function JukeboxApp() {
   const roletaConfigRef = useRef(null);
   const roletaSessionRef = useRef({ total: 0, girosGranted: 0, timer: null });
   const creditosTabelaRef = useRef(buildValorCreditosMap(PIX_CREDITOS_PADRAO));
+  const creditosTabelaReadyRef = useRef(null);
+  const pixCreditoProcessadosRef = useRef(new Set());
+  const insercaoAgregadaRef = useRef(null);
+  const [creditosPorMoedaLabel, setCreditosPorMoedaLabel] = useState(() =>
+    creditosPorMoeda(buildValorCreditosMap(PIX_CREDITOS_PADRAO))
+  );
   const pixModalRef = useRef(null);
   queueRef.current = queue;
   tracksRef.current = library.tracks;
@@ -402,17 +416,27 @@ function JukeboxApp() {
     };
   }, [token]);
 
-  const refreshCreditosTabela = useCallback(async () => {
-    if (!token) return;
-    try {
-      const opcoes = await fetchPixCreditoOpcoes(token);
-      creditosTabelaRef.current = buildValorCreditosMap(opcoes);
-    } catch {
-      creditosTabelaRef.current = buildValorCreditosMap(PIX_CREDITOS_PADRAO);
+  const refreshCreditosTabela = useCallback(() => {
+    if (!token) return Promise.resolve();
+    if (!creditosTabelaReadyRef.current) {
+      creditosTabelaReadyRef.current = (async () => {
+        try {
+          const opcoes = await fetchPixCreditoOpcoes(token);
+          const map = buildValorCreditosMap(opcoes);
+          creditosTabelaRef.current = map;
+          setCreditosPorMoedaLabel(creditosPorMoeda(map));
+        } catch {
+          const map = buildValorCreditosMap(PIX_CREDITOS_PADRAO);
+          creditosTabelaRef.current = map;
+          setCreditosPorMoedaLabel(creditosPorMoeda(map));
+        }
+      })();
     }
+    return creditosTabelaReadyRef.current;
   }, [token]);
 
   useEffect(() => {
+    creditosTabelaReadyRef.current = null;
     void refreshCreditosTabela();
   }, [refreshCreditosTabela]);
 
@@ -502,16 +526,18 @@ function JukeboxApp() {
     [token, showCreditToast, closeRoletaSession, applyRoletaInsercao]
   );
 
-  const registrarInsercaoFisica = useCallback(
+  const registrarInsercaoFisicaCore = useCallback(
     async (valor, origem = 'moeda') => {
       const valorNum = Number(Number(valor).toFixed(2));
       if (!token || valorNum <= 0) return;
       setActionError(null);
       try {
+        await refreshCreditosTabela();
         const data = await registrarCredito(token, { valor: valorNum, origem });
         const qtd = resolveCreditosConcedidos(data, {
           valorReais: valorNum,
           tabelaPorValor: creditosTabelaRef.current,
+          fallback: data?.quantidade_creditos,
         });
         if (!qtd) {
           setActionError(
@@ -520,7 +546,11 @@ function JukeboxApp() {
           return;
         }
         const label =
-          origem === 'cedula' ? 'cédula' : origem === 'moeda' ? 'moeda' : String(origem);
+          origem === 'cedula' || origem === 'nota'
+            ? 'cédula'
+            : origem === 'moeda'
+              ? 'moeda'
+              : String(origem);
         await applyInsertedAmount(qtd, {
           toastMessage: `+${qtd} crédito${qtd > 1 ? 's' : ''} (${label})`,
           valorInserido: valorNum,
@@ -529,16 +559,37 @@ function JukeboxApp() {
         setActionError(mapUserFacingApiError(err, 'Erro ao registrar crédito'));
       }
     },
-    [token, applyInsertedAmount]
+    [token, applyInsertedAmount, refreshCreditosTabela]
+  );
+
+  useEffect(() => {
+    insercaoAgregadaRef.current = criarBufferInsercaoAgregada((total, origem) => {
+      void registrarInsercaoFisicaCore(total, origem);
+    });
+    return () => {
+      insercaoAgregadaRef.current?.cancelar();
+      insercaoAgregadaRef.current = null;
+    };
+  }, [registrarInsercaoFisicaCore]);
+
+  const registrarInsercaoFisica = useCallback(
+    (valor, origem = 'moeda') => {
+      if (deveAgregarInsercaoFisica(origem)) {
+        insercaoAgregadaRef.current?.enfileirar(valor, origem);
+        return;
+      }
+      void registrarInsercaoFisicaCore(valor, origem);
+    },
+    [registrarInsercaoFisicaCore]
   );
 
   const handleInsertCredit = useCallback(() => {
-    void registrarInsercaoFisica(1, 'moeda');
-  }, [registrarInsercaoFisica]);
+    void registrarInsercaoFisicaCore(1, 'moeda');
+  }, [registrarInsercaoFisicaCore]);
 
   useEffect(() => {
     window.jukeboxRegistrarCredito = (valor, origem = 'moeda') => {
-      void registrarInsercaoFisica(valor, origem);
+      registrarInsercaoFisica(valor, origem);
     };
     return () => {
       delete window.jukeboxRegistrarCredito;
@@ -546,19 +597,42 @@ function JukeboxApp() {
   }, [registrarInsercaoFisica]);
 
   const handlePixApproved = useCallback(
-    (cobranca) => {
-      const valor = Number(cobranca?.valor_numero ?? cobranca?.valor) || 0;
-      const qtd = resolveCreditosConcedidos(cobranca, {
+    async (cobranca) => {
+      const cobrancaId = cobranca?.id;
+      if (cobrancaId != null && pixCreditoProcessadosRef.current.has(cobrancaId)) return;
+
+      await refreshCreditosTabela();
+      await delay(PIX_CREDITOS_SETTLE_MS);
+
+      let payload = cobranca;
+      if (cobrancaId != null && token) {
+        try {
+          payload = await sincronizarPix(token, cobrancaId);
+        } catch {
+          // Mantém resposta do poll se a sincronização falhar
+        }
+      }
+
+      const valor = Number(payload?.valor_numero ?? payload?.valor) || 0;
+      const qtd = resolveCreditosConcedidos(payload, {
         valorReais: valor,
         tabelaPorValor: creditosTabelaRef.current,
+        fallback: payload?.quantidade_creditos ?? payload?.creditos_concedidos,
       });
-      if (!qtd) return;
+      if (!qtd) {
+        setActionError(
+          'PIX aprovado, mas os créditos não foram calculados. Confira a tabela no admin e tente sincronizar de novo.'
+        );
+        return;
+      }
+
+      if (cobrancaId != null) pixCreditoProcessadosRef.current.add(cobrancaId);
       applyInsertedAmount(qtd, {
         toastMessage: `+${qtd} crédito${qtd > 1 ? 's' : ''} via PIX`,
         valorInserido: valor || qtd,
       });
     },
-    [applyInsertedAmount]
+    [applyInsertedAmount, refreshCreditosTabela, token]
   );
 
   const openPixModal = useCallback(() => {
@@ -770,6 +844,7 @@ function JukeboxApp() {
             duration={audio.duration}
             volume={audio.volume}
             credits={credits}
+            creditosPorMoeda={creditosPorMoedaLabel}
             queueCount={waitingQueue.length}
             onTogglePlay={audio.togglePlay}
             onPrevious={handlePlayPrevious}

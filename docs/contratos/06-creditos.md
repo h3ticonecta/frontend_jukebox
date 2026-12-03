@@ -46,7 +46,7 @@ Authorization: Maquina <token>
 
 #### Response `200 OK`
 
-Registro criado no backend. O front usa `creditos_concedidos` (ou equivalente) na resposta; se ausente, consulta a tabela valor→créditos de `GET /pagamentos/pix-creditos/opcoes/` (contrato [14](./14-pix-creditos-config.md)):
+Registro criado no backend. O front usa **`quantidade_creditos`** na resposta (prioridade); depois consulta a tabela valor→créditos de `GET /pagamentos/pix-creditos/opcoes/` (contrato [14](./14-pix-creditos-config.md)). **Não** multiplica o valor em R$ pela taxa da moeda:
 
 ```javascript
 const qtd = resolveCreditosConcedidos(data, { valorReais: valor, tabelaPorValor })
@@ -63,7 +63,7 @@ Exemplo com tabela padrão: moeda R$ 1,00 sem linha na tabela → 0 créditos e 
 |--------|------------------|---------------|
 | Clique no ícone de moedas (`PlayerBar`) | `moeda` | `POST` com `valor: 1.00`; créditos = tabela/API |
 | Tecla `credito` (padrão K) | `moeda` | Idem |
-| Aceitador de cédulas / integração | `cedula` | `window.jukeboxRegistrarCredito(valorReais, 'cedula')` ou `registrarInsercaoFisica` |
+| Aceitador de cédulas / integração | `cedula` ou `nota` | `window.jukeboxRegistrarCredito(valorReais, 'cedula')` — pulsos na mesma janela (~500 ms) são **somados** em um único POST (ex.: 5× R$ 1 → R$ 5 → faixa de 7 créditos). Moeda continua 1 pulso = R$ 1. |
 | CTA **Pagar com PIX** (centro do rodapé) | (backend `pix`) | Modal → QR — contratos [13](./13-pix-mercadopago.md) e [14](./14-pix-creditos-config.md). Sem `POST /creditos/` no front após aprovação. |
 
 A tabela no Django define **quantos créditos** cada valor em reais concede para **moeda, cédula e PIX** (mesmo mapa no front após login e ao abrir o modal PIX).
