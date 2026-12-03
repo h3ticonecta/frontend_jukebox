@@ -42,7 +42,7 @@ Página **Painel Administrativo** acessível pela rota SPA `/#/admin`, com auten
 
 | Etapa | Detalhe |
 |-------|---------|
-| Login | `POST /api/v1/auth/token/` com `{ "username", "password" }` → `{ "token" }` (`loginAdmin()` em `src/api/auth.js`) |
+| Login | `POST /api/v1/auth/token/` com `{ "username", "password" }` → `{ "token" }` (`loginAdmin()` em `src/api/auth.js`). **Sem** header `Authorization` — mesmo com sessão da máquina no `localStorage` (evita `Token inválido` no Chrome). |
 | Header | `Authorization: Token <token-admin>` (`tokenType: 'Token'` no `apiRequest`) |
 | Sessão local | `localStorage`: `jukebox_admin_token` + `jukebox_admin_user` |
 | 400/401 na API (token ausente/inválido) | Limpa sessão e volta ao login com aviso "Sessão expirada" |

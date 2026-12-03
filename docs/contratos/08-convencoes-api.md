@@ -32,6 +32,8 @@ Token obtido em `POST /api/v1/maquinas/auth/`.
 
 Implementado em `src/api/client.js` (`tokenType: 'Maquina'` por padrão).
 
+`POST /api/v1/maquinas/auth/` e `POST /api/v1/auth/token/` passam `token: null` explicitamente — o client não injeta token do `localStorage` nesses logins (mesmo site `#/` + `#/admin`).
+
 ### Admin Django (não usar no app jukebox)
 
 ```

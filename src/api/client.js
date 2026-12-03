@@ -28,7 +28,9 @@ function formatApiErrorMessage(data, status) {
 }
 
 export async function apiRequest(path, options = {}) {
-  const { token = getMaquinaToken(), tokenType = 'Maquina', body, headers = {}, ...rest } = options;
+  const token =
+    Object.prototype.hasOwnProperty.call(options, 'token') ? options.token : getMaquinaToken();
+  const { tokenType = 'Maquina', body, headers = {}, ...rest } = options;
 
   const requestHeaders = {
     Accept: 'application/json',
