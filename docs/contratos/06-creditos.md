@@ -3,7 +3,8 @@
 ## Componentes frontend
 
 - `src/components/jukebox/PlayerBar.jsx` — saldo + botão inserir
-- `src/components/shared/CreditToast.jsx` — aviso opcional (ex.: bônus roleta); **sem** toast em moeda/cédula/noteiro/PIX — só o saldo no rodapé
+- `src/components/shared/CreditToast.jsx` — confirmação ao inserir/comprar créditos + bônus roleta
+- `src/lib/creditInsertMessage.js` — `mensagemInsercaoCredito()` (texto do toast)
 - `src/App.jsx` — `handleInsertCredit()`, `registrarInsercaoFisica()`, tabela `buildValorCreditosMap`
 - `src/lib/creditosConcedidos.js` — `resolveCreditosConcedidos()` (moeda, cédula, PIX)
 - `src/lib/storage.js` — saldo em `localStorage`
@@ -20,7 +21,7 @@ Créditos são a moeda para tocar músicas. O backend **registra inserções**; 
 | Inserir moeda (botão / tecla — R$ 1,00) | ✅ |
 | Inserir cédula (`origem: cedula`, valor em reais) | ✅ API + `window.jukeboxRegistrarCredito` |
 | Créditos conforme tabela Django (contrato 14) | ✅ |
-| Toast ao inserir créditos | ❌ (saldo no rodapé) |
+| Toast ao inserir créditos (moeda/cédula/noteiro/PIX) | ✅ |
 | Toast bônus roleta (+50%) | ✅ |
 | Débito ao tocar (1 crédito) | ✅ |
 | Débito ao adicionar à fila (1 crédito por item) | ✅ |
@@ -62,7 +63,7 @@ Exemplo com tabela padrão: moeda R$ 1,00 sem linha na tabela → 0 créditos e 
 
 | Origem | `origem` no POST | Comportamento |
 |--------|------------------|---------------|
-| Pulsos do **noteiro** (tecla `noteiro`, padrão **Z**) | `nota` | 1 pulso = R$ 1; pulsos &lt; **1,2 s** entre si = uma inserção. Créditos seguem **Pagamentos → créditos (configuração)** no Django (`POST /creditos/` → `quantidade_creditos` + `GET .../pix-creditos/opcoes/`). Ex.: R$ 1 → 3; R$ 5 → 7. |
+| Pulsos do **noteiro** (tecla `noteiro`, padrão **Z**) | `nota` | 1 pulso = R$ 1; pulsos com intervalo &lt; **3 s** entre si = uma inserção. Créditos pela tabela Django. Toast ao fechar o lote. |
 | Clique no ícone de moedas (`PlayerBar`) | `moeda` | `POST` com `valor: 1.00`; créditos = tabela/API |
 | Tecla `credito` (padrão K) | `moeda` | Idem |
 | Aceitador de cédulas / integração | `cedula` ou `nota` | `window.jukeboxRegistrarCredito(valorReais, 'cedula')` — pulsos na mesma janela (~500 ms) são **somados** em um único POST (ex.: 5× R$ 1 → R$ 5 → faixa de 7 créditos). Moeda continua 1 pulso = R$ 1. |
@@ -105,7 +106,7 @@ Funções: `getCreditsBalance()`, `addCredits()`, `deductCredits()` em `src/lib/
 | Estado | Elemento |
 |--------|----------|
 | `credits` | Número ao lado do ícone `Coins` no rodapé (atualiza ao inserir) |
-| `creditToastVisible` | Só bônus roleta; canto inferior esquerdo, ~3 s |
+| `creditToastVisible` | Inserção de créditos e bônus roleta; canto inferior esquerdo, ~3 s (ex.: `+7 créditos · R$ 5,00`, `+14 créditos — PIX`) |
 
 ---
 

@@ -12,6 +12,7 @@ import {
 } from './api/pagamentos';
 import { fetchRoletaMaquina } from './api/roleta';
 import { addBillingEvent } from './lib/billing';
+import { mensagemInsercaoCredito } from './lib/creditInsertMessage';
 import {
   ROLETA_SESSION_MS,
   addRoletaGiros,
@@ -503,6 +504,9 @@ function JukeboxApp() {
       setCredits(next);
       addBillingEvent({ type: 'credito', valor: totalSessao, creditos: qtd, origem });
 
+      const toastMsg = mensagemInsercaoCredito(qtd, { valorInserido: valorPago, origem });
+      if (toastMsg) showCreditToast(toastMsg);
+
       if (!roletaConfigRef.current && token) {
         try {
           const data = await fetchRoletaMaquina(token);
@@ -520,7 +524,7 @@ function JukeboxApp() {
       if (session.timer) window.clearTimeout(session.timer);
       session.timer = window.setTimeout(closeRoletaSession, ROLETA_SESSION_MS);
     },
-    [token, closeRoletaSession, applyRoletaInsercao]
+    [token, showCreditToast, closeRoletaSession, applyRoletaInsercao]
   );
 
   const registrarInsercaoFisicaCore = useCallback(
@@ -613,35 +617,9 @@ function JukeboxApp() {
         return;
       }
 
-      setCredits((prev) => {
-        const next = prev + credits;
-        setCreditsBalance(next);
-        return next;
-      });
-      addBillingEvent({ type: 'credito', valor: valorReais, creditos: credits, origem: 'nota' });
-
-      if (!roletaConfigRef.current) {
-        try {
-          const data = await fetchRoletaMaquina(token);
-          const cfg = normalizeRoletaConfig(data);
-          roletaConfigRef.current = cfg;
-          setRoletaConfig(cfg);
-        } catch {
-          // roleta desligada
-        }
-      }
-      const session = roletaSessionRef.current;
-      session.total += valorReais;
-      applyRoletaInsercao(session.total);
-      if (session.timer) window.clearTimeout(session.timer);
-      session.timer = window.setTimeout(closeRoletaSession, ROLETA_SESSION_MS);
+      await applyInsertedAmount(credits, { valorInserido: valorReais, origem: 'nota' });
     },
-    [
-      token,
-      refreshCreditosTabela,
-      applyRoletaInsercao,
-      closeRoletaSession,
-    ]
+    [token, refreshCreditosTabela, applyInsertedAmount]
   );
 
   useNoteiroCredito({
