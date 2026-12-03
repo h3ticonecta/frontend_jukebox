@@ -50,7 +50,10 @@ import {
   criarBufferInsercaoAgregada,
   deveAgregarInsercaoFisica,
 } from './lib/insercaoFisicaAgregada';
-import { creditosNoteiroFechamento } from './lib/noteiroCredito';
+import {
+  creditosNoteiroAposRegistro,
+  creditosNoteiroFechamento,
+} from './lib/noteiroCredito';
 import { syncQueueMediaCache } from './lib/queueMediaCache';
 import MachineLoginCard from './components/auth/MachineLoginCard';
 import AdminPage from './components/admin/AdminPage';
@@ -603,21 +606,28 @@ function JukeboxApp() {
     async (pulsos) => {
       if (!token || pulsos <= 0) return;
       await refreshCreditosTabela();
-      const { valorReais, credits } = creditosNoteiroFechamento(
-        pulsos,
-        creditosTabelaRef.current
-      );
-      if (credits <= 0) {
+      const valorReais = Math.max(0, Math.round(Number(pulsos) || 0));
+      const previa = creditosNoteiroFechamento(pulsos, creditosTabelaRef.current);
+      if (previa.credits <= 0) {
         setActionError(
-          'Noteiro: valor sem faixa na tabela de créditos. Configure no Django/admin.'
+          `Noteiro: cadastre R$ ${valorReais},00 em Pagamentos → créditos (configuração) no Django.`
         );
         return;
       }
       setActionError(null);
+      let data;
       try {
-        await registrarCredito(token, { valor: valorReais, origem: 'nota' });
+        data = await registrarCredito(token, { valor: valorReais, origem: 'nota' });
       } catch (err) {
         setActionError(mapUserFacingApiError(err, 'Erro ao registrar inserção do noteiro'));
+        return;
+      }
+
+      const credits = creditosNoteiroAposRegistro(data, valorReais, creditosTabelaRef.current);
+      if (credits <= 0) {
+        setActionError(
+          'Noteiro: backend não retornou créditos para este valor. Revise a configuração no Django.'
+        );
         return;
       }
 

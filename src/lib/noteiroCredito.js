@@ -1,11 +1,8 @@
-import { creditosParaValorEmReais } from './creditosConcedidos';
+import { creditosParaValorEmReais, resolveCreditosConcedidos } from './creditosConcedidos';
 import { eventMatchesTecla } from './keyboard';
 
 /** Máximo entre um pulso e o próximo para formar uma única inserção (noteiro). */
-export const NOTEIRO_PULSE_GAP_MS = 3000;
-
-/** Inserção lenta isolada: 1 pulso = R$ 1 = 1 crédito (sem bônus de faixa). */
-export const NOTEIRO_CREDITO_PULSO_LENTO = 1;
+export const NOTEIRO_PULSE_GAP_MS = 1200;
 
 export function resolveNoteiroTecla(teclas = []) {
   const item = teclas.find((row) => String(row?.acao || '').toLowerCase() === 'noteiro');
@@ -13,7 +10,8 @@ export function resolveNoteiroTecla(teclas = []) {
 }
 
 /**
- * @param {number} pulsos
+ * Prévia local pela tabela Django (Pagamentos → créditos).
+ * @param {number} pulsos — quantidade de pulsos = R$ inseridos
  * @param {Map<number, number>} tabelaPorValor
  */
 export function creditosNoteiroFechamento(pulsos, tabelaPorValor) {
@@ -21,11 +19,17 @@ export function creditosNoteiroFechamento(pulsos, tabelaPorValor) {
   if (valorReais <= 0) {
     return { valorReais: 0, credits: 0 };
   }
-  if (valorReais === 1) {
-    return { valorReais: 1, credits: NOTEIRO_CREDITO_PULSO_LENTO };
-  }
   const credits = creditosParaValorEmReais(valorReais, tabelaPorValor);
   return { valorReais, credits: credits > 0 ? credits : 0 };
+}
+
+/** Créditos finais: resposta do POST /creditos/ (Django) com fallback na tabela carregada. */
+export function creditosNoteiroAposRegistro(data, valorReais, tabelaPorValor) {
+  return resolveCreditosConcedidos(data, {
+    valorReais,
+    tabelaPorValor,
+    fallback: data?.quantidade_creditos,
+  });
 }
 
 export function noteiroEventMatches(event, teclas = []) {
