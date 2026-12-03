@@ -5,7 +5,6 @@ import {
   PIX_CREDITOS_PADRAO,
   PIX_CREDITOS_SETTLE_MS,
   buildValorCreditosMap,
-  creditosPorMoeda,
   delay,
   fetchPixCreditoOpcoes,
   resolveCreditosConcedidos,
@@ -105,9 +104,6 @@ function JukeboxApp() {
   const creditosTabelaReadyRef = useRef(null);
   const pixCreditoProcessadosRef = useRef(new Set());
   const insercaoAgregadaRef = useRef(null);
-  const [creditosPorMoedaLabel, setCreditosPorMoedaLabel] = useState(() =>
-    creditosPorMoeda(buildValorCreditosMap(PIX_CREDITOS_PADRAO))
-  );
   const pixModalRef = useRef(null);
   queueRef.current = queue;
   tracksRef.current = library.tracks;
@@ -430,11 +426,9 @@ function JukeboxApp() {
           const opcoes = await fetchPixCreditoOpcoes(token);
           const map = buildValorCreditosMap(opcoes);
           creditosTabelaRef.current = map;
-          setCreditosPorMoedaLabel(creditosPorMoeda(map));
         } catch {
           const map = buildValorCreditosMap(PIX_CREDITOS_PADRAO);
           creditosTabelaRef.current = map;
-          setCreditosPorMoedaLabel(creditosPorMoeda(map));
         }
       })();
     }
@@ -901,7 +895,6 @@ function JukeboxApp() {
             duration={audio.duration}
             volume={audio.volume}
             credits={credits}
-            creditosPorMoeda={creditosPorMoedaLabel}
             queueCount={waitingQueue.length}
             onTogglePlay={audio.togglePlay}
             onPrevious={handlePlayPrevious}
