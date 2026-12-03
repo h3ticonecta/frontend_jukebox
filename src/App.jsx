@@ -27,6 +27,7 @@ import {
 import { useAuth } from './context/AuthContext';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { useJukeboxKeyboard } from './hooks/useJukeboxKeyboard';
+import { useNoteiroCredito } from './hooks/useNoteiroCredito';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useLibrary } from './hooks/useLibrary';
 import { useVolumeShortcuts } from './hooks/useVolumeShortcuts';
@@ -42,12 +43,14 @@ import {
   removeFirstQueueMatch,
   setSessionCurrentSong,
   setSessionQueue,
+  setCreditsBalance,
 } from './lib/storage';
 import { mapUserFacingApiError, normalizeErrorMessage } from './lib/apiErrors';
 import {
   criarBufferInsercaoAgregada,
   deveAgregarInsercaoFisica,
 } from './lib/insercaoFisicaAgregada';
+import { creditosNoteiroFechamento } from './lib/noteiroCredito';
 import { syncQueueMediaCache } from './lib/queueMediaCache';
 import MachineLoginCard from './components/auth/MachineLoginCard';
 import AdminPage from './components/admin/AdminPage';
@@ -595,6 +598,67 @@ function JukeboxApp() {
       delete window.jukeboxRegistrarCredito;
     };
   }, [registrarInsercaoFisica]);
+
+  const handleNoteiroFechamento = useCallback(
+    async (pulsos) => {
+      if (!token || pulsos <= 0) return;
+      await refreshCreditosTabela();
+      const { valorReais, credits } = creditosNoteiroFechamento(
+        pulsos,
+        creditosTabelaRef.current
+      );
+      if (credits <= 0) {
+        setActionError(
+          'Noteiro: valor sem faixa na tabela de créditos. Configure no Django/admin.'
+        );
+        return;
+      }
+      setActionError(null);
+      try {
+        await registrarCredito(token, { valor: valorReais, origem: 'nota' });
+      } catch (err) {
+        setActionError(mapUserFacingApiError(err, 'Erro ao registrar inserção do noteiro'));
+        return;
+      }
+
+      setCredits((prev) => {
+        const next = prev + credits;
+        setCreditsBalance(next);
+        return next;
+      });
+      addBillingEvent({ type: 'credito', valor: valorReais, creditos: credits });
+      showCreditToast(`R$ ${valorReais},00 inserido → +${credits} créditos!`);
+
+      if (!roletaConfigRef.current) {
+        try {
+          const data = await fetchRoletaMaquina(token);
+          const cfg = normalizeRoletaConfig(data);
+          roletaConfigRef.current = cfg;
+          setRoletaConfig(cfg);
+        } catch {
+          // roleta desligada
+        }
+      }
+      const session = roletaSessionRef.current;
+      session.total += valorReais;
+      applyRoletaInsercao(session.total);
+      if (session.timer) window.clearTimeout(session.timer);
+      session.timer = window.setTimeout(closeRoletaSession, ROLETA_SESSION_MS);
+    },
+    [
+      token,
+      refreshCreditosTabela,
+      showCreditToast,
+      applyRoletaInsercao,
+      closeRoletaSession,
+    ]
+  );
+
+  useNoteiroCredito({
+    teclas,
+    enabled: Boolean(token),
+    onFechamento: handleNoteiroFechamento,
+  });
 
   const handlePixApproved = useCallback(
     async (cobranca) => {
