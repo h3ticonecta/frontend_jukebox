@@ -80,7 +80,7 @@ O front aceita `{ opcoes }`, `{ results }` ou array cru. Ordena por `ordem`, dep
 | `quantidade_creditos` | Subtítulo do botão e créditos após aprovação |
 | `id` | Seleção / teclado no modal |
 
-Lista vazia → aviso para cadastrar opções. Erro de rede (exceto 401) → presets da migração (R$ 5/10/20/50/100 com 1:1).
+Lista vazia → aviso para cadastrar opções. Erro de rede (exceto 401) → presets `PIX_CREDITOS_PADRAO` (só valores ≥ R$ 5 no modal).
 
 ---
 
@@ -120,15 +120,18 @@ A jukebox também pode chamar `GET /api/v1/pagamentos/pix-creditos/` (somente `a
 
 ## 3. Valores padrão (migração)
 
-| Valor PIX | Créditos iniciais |
-|---|---|
-| R$ 5,00 | 5 |
-| R$ 10,00 | 10 |
-| R$ 20,00 | 20 |
-| R$ 50,00 | 50 |
-| R$ 100,00 | 100 |
+| Valor (R$) | Créditos iniciais (migração antiga) | Observação |
+|---|---|---|
+| R$ 1,00 | — | **Não vem na migração** — cadastrar para **moedas** (painel `#/admin` → botão *Cadastrar R$ 1,00* ou Django). |
+| R$ 5,00 | 7 (ou 5 em migrações 1:1) | Botão PIX |
+| R$ 10,00 | 14 | Botão PIX |
+| R$ 20,00 | 28 | Botão PIX |
+| R$ 50,00 | 56 | Botão PIX |
+| R$ 100,00 | 112 | Botão PIX |
 
-Usados pelo backend na migração e pelo front só se `GET .../opcoes/` falhar.
+Enquanto R$ 1,00 não existir no banco, o jukebox **infere** créditos da moeda pela proporção da menor faixa (`inferirCreditosMoeda`). O modal PIX **não** lista valores &lt; R$ 5 (`filterOpcoesParaModalPix`).
+
+Fallback offline: `PIX_CREDITOS_PADRAO` em `pagamentos.js` (sem R$ 1 no modal; mapa local inclui moeda via `buildValorCreditosMap`).
 
 ---
 

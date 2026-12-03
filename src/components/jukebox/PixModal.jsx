@@ -4,6 +4,7 @@ import {
   PIX_CREDITOS_PADRAO,
   criarPixQrCode,
   fetchPixCreditoOpcoes,
+  filterOpcoesParaModalPix,
   mapPixError,
   pixQrImageSrc,
   pixStatusKind,
@@ -134,7 +135,7 @@ const PixModal = forwardRef(function PixModal({ token, onApproved, onClose, onRe
     (async () => {
       setOpcoesStatus('loading');
       try {
-        const lista = await fetchPixCreditoOpcoes(token);
+        const lista = filterOpcoesParaModalPix(await fetchPixCreditoOpcoes(token));
         if (cancelled) return;
         if (lista.length === 0) {
           setOpcoes([]);

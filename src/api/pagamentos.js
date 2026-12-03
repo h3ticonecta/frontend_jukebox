@@ -196,7 +196,14 @@ export function resolvePixCreditosConcedidos(cobranca, fallback = 0, extra = {})
   });
 }
 
-export { buildValorCreditosMap, resolveCreditosConcedidos } from '../lib/creditosConcedidos';
+export {
+  MOEDA_VALOR_REAIS,
+  MIN_VALOR_PIX_MODAL,
+  buildValorCreditosMap,
+  filterOpcoesParaModalPix,
+  inferirCreditosMoeda,
+  resolveCreditosConcedidos,
+} from '../lib/creditosConcedidos';
 
 export async function fetchPixCreditoOpcoes(token) {
   const data = await apiRequest('/api/v1/pagamentos/pix-creditos/opcoes/', {

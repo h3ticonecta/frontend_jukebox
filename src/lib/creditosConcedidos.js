@@ -3,15 +3,54 @@
  * Vale para PIX, moeda e cédula.
  */
 
-export function buildValorCreditosMap(opcoes) {
+/** Valor típico de uma moeda física (R$ 1,00). */
+export const MOEDA_VALOR_REAIS = 1;
+
+/** Valores abaixo disso não aparecem como botão no modal PIX (só moeda/cédula). */
+export const MIN_VALOR_PIX_MODAL = 5;
+
+function valorOpcaoReais(op) {
+  return Number(op?.valor_pix_numero ?? op?.valor);
+}
+
+function mapTemValor(map, valorReais) {
+  return lookupTabelaValor(map, valorReais) > 0;
+}
+
+/** Proporcional à menor faixa cadastrada (ex.: 5→7 ⇒ moeda 1→1). */
+export function inferirCreditosMoeda(opcoes) {
+  const rows = (opcoes || [])
+    .map((op) => ({
+      valor: valorOpcaoReais(op),
+      creditos: Math.round(Number(op.quantidade_creditos) || 0),
+    }))
+    .filter((r) => r.valor > MOEDA_VALOR_REAIS && r.creditos > 0)
+    .sort((a, b) => a.valor - b.valor);
+  const base = rows[0];
+  if (!base) return 1;
+  return Math.max(1, Math.round((base.creditos / base.valor) * MOEDA_VALOR_REAIS));
+}
+
+export function buildValorCreditosMap(opcoes, { garantirLinhaMoeda = true } = {}) {
   const map = new Map();
   for (const op of opcoes || []) {
-    const valor = Number(op.valor_pix_numero ?? op.valor);
+    const valor = valorOpcaoReais(op);
     if (!Number.isFinite(valor) || valor <= 0) continue;
     const creditos = Math.max(0, Math.round(Number(op.quantidade_creditos) || 0));
     if (creditos > 0) map.set(valor, creditos);
   }
+  if (garantirLinhaMoeda && !mapTemValor(map, MOEDA_VALOR_REAIS)) {
+    map.set(MOEDA_VALOR_REAIS, inferirCreditosMoeda(opcoes));
+  }
   return map;
+}
+
+/** Opções ativas exibidas como presets no modal PIX (sem R$ 1,00 de moeda). */
+export function filterOpcoesParaModalPix(opcoes) {
+  return (opcoes || []).filter((op) => {
+    const valor = valorOpcaoReais(op);
+    return Number.isFinite(valor) && valor >= MIN_VALOR_PIX_MODAL;
+  });
 }
 
 function lookupTabelaValor(map, valorReais) {

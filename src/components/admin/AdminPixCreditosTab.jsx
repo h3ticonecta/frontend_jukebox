@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, QrCode, RefreshCw, Save, Trash2 } from 'lucide-react';
 import {
+  MOEDA_VALOR_REAIS,
   createPixCreditoAdmin,
   deletePixCreditoAdmin,
+  inferirCreditosMoeda,
   listPixCreditosAdmin,
   updatePixCreditoAdmin,
 } from '../../api/pagamentos';
@@ -31,7 +33,7 @@ function RowFields({ form, onChange, disabled }) {
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 flex-1 min-w-0">
       <label className="block">
         <span className="block text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">
-          Valor PIX (R$)
+          Valor (R$)
         </span>
         <input
           type="number"
@@ -187,6 +189,30 @@ export default function AdminPixCreditosTab({ token, onAuthError }) {
     }
   };
 
+  const temLinhaMoeda = itens.some(
+    (item) => Math.abs(Number(item.valor_pix_numero) - MOEDA_VALOR_REAIS) < 0.001
+  );
+
+  const createLinhaMoeda = async () => {
+    setSavingId('moeda');
+    setError(null);
+    setSuccess(null);
+    try {
+      await createPixCreditoAdmin(token, {
+        valor_pix: MOEDA_VALOR_REAIS.toFixed(2),
+        quantidade_creditos: inferirCreditosMoeda(itens),
+        ordem: 0,
+        ativo: true,
+      });
+      setSuccess('R$ 1,00 cadastrado para moedas. Também aparece no Django Admin.');
+      await load();
+    } catch (err) {
+      if (!handleSaveError(err)) setError(err?.message || 'Erro ao cadastrar moeda R$ 1,00');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   const removeItem = async (id) => {
     if (confirmDeleteId !== id) {
       setConfirmDeleteId(id);
@@ -236,6 +262,24 @@ export default function AdminPixCreditosTab({ token, onAuthError }) {
       )}
       {success && (
         <p className="text-sm text-emerald-400 border border-emerald-500/30 rounded-lg px-3 py-2">{success}</p>
+      )}
+
+      {!loading && !temLinhaMoeda && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <p className="text-sm text-foreground flex-1 min-w-0">
+            Falta o valor <strong className="text-primary">R$ 1,00</strong> na tabela — usado por{' '}
+            <strong>moedas físicas</strong>. A migração do Django só cria R$ 5, 10, 20… Cadastre aqui
+            ou em <em>Adicionar crédito (configuração)</em> no Django.
+          </p>
+          <button
+            type="button"
+            onClick={createLinhaMoeda}
+            disabled={savingId === 'moeda'}
+            className="shrink-0 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:brightness-110 disabled:opacity-50 touch-manipulation"
+          >
+            Cadastrar R$ 1,00 (moeda)
+          </button>
+        </div>
       )}
 
       <section className="rounded-2xl border border-border bg-card/40 p-4 space-y-3">
