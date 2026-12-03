@@ -108,6 +108,11 @@
   body {
     @apply bg-background text-foreground font-sans overflow-hidden select-none;
   }
+
+  /* #/admin — body fica overflow:hidden (jukebox); rolagem neste wrapper */
+  .admin-shell {
+    scrollbar-gutter: stable;
+  }
 }
 
 @layer utilities {

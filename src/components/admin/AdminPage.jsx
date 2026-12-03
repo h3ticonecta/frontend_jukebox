@@ -20,7 +20,7 @@ export default function AdminPage() {
 
   if (!token) {
     return (
-      <>
+      <div className="admin-shell h-full min-h-0 overflow-y-auto overscroll-y-contain bg-background">
         {logoutMessage && (
           <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg bg-destructive/15 border border-destructive/40 text-destructive text-sm shadow-lg">
             {logoutMessage}
@@ -32,9 +32,13 @@ export default function AdminPage() {
             setToken(nextToken);
           }}
         />
-      </>
+      </div>
     );
   }
 
-  return <AdminDashboard token={token} onLogout={handleLogout} />;
+  return (
+    <div className="admin-shell h-full min-h-0 overflow-y-auto overscroll-y-contain bg-background">
+      <AdminDashboard token={token} onLogout={handleLogout} />
+    </div>
+  );
 }

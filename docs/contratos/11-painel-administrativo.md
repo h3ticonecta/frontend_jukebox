@@ -84,6 +84,7 @@ Query enviada pelo front (`fetchPainelAdministrativo`):
 3. Gráfico usa `grafico_faturamento_por_maquina[]` (pré-agregado do backend); largura mínima de barra de 2% para valores > 0.
 4. Navegação por abas com estado `activeTab` (`dashboard` | `roleta` | `pix-creditos`): botões de atualizar/exportar PDF e os filtros só aparecem na aba Dashboard.
 5. Abas "Máquinas" e "Usuários" aparecem desabilitadas com badge "em breve" (contratos futuros).
+6. **Scroll:** `body` da SPA usa `overflow-hidden` (jukebox). No painel, `AdminPage` envolve login e dashboard em `.admin-shell` (`h-full overflow-y-auto`) para rolar abas longas (ex. PIX créditos) dentro da altura da viewport.
 
 ## Pendências
 

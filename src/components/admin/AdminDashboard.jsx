@@ -233,8 +233,8 @@ export default function AdminDashboard({ token, onLogout }) {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground overflow-y-auto">
-      <div className="max-w-6xl mx-auto px-4 py-5 space-y-5">
+    <div className="min-h-full text-foreground">
+      <div className="max-w-6xl mx-auto px-4 py-5 pb-10 space-y-5">
         <header className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <LayoutDashboard className="text-primary shrink-0" size={26} />
