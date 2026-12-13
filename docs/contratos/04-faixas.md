@@ -146,7 +146,7 @@ Visual original do jukebox (`glass-surface`, vinil girando, barra de progresso n
 
 - **Próximo / pular / fim da faixa:** próxima na fila local (com débito); sem fila, para o player
 - **Anterior:** reinicia se `currentTime > 3s`; senão faixa anterior na playlist
-- **Volume:** persiste em `localStorage`; tecla `vol` ajusta ±3% por passo (`VOLUME_STEP_DELTA`, `useVolumeShortcuts`); legado `vol_mais` / `vol_menos` usa o mesmo passo. Toda mudança de volume (tecla ou slider) abre o `VolumePopup`: overlay escuro central com "VOLUME", percentual em âmbar e barra segmentada (20 blocos), que permanece visível durante o ajuste contínuo (segurar a tecla) e some ~1,6 s após a última alteração (`pointer-events-none`, não bloqueia toques)
+- **Volume:** padrão **75%** se nunca salvo (`DEFAULT_VOLUME_PERCENT`, clamp 0–100%); tecla `vol` — toque curto −5%, segurar sobe +5% a cada 0,8 s (`VOLUME_STEP_DELTA`, `useVolumeShortcuts`); legado `vol_mais` / `vol_menos` usa o mesmo passo de 5%. Toda mudança de volume (tecla ou slider) abre o `VolumePopup`: overlay escuro central com "VOLUME", percentual em âmbar e barra segmentada (20 blocos), que permanece visível durante o ajuste contínuo (segurar a tecla) e some ~1,6 s após a última alteração (`pointer-events-none`, não bloqueia toques)
 
 ## Regras de negócio
 

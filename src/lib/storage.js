@@ -150,13 +150,17 @@ export function deductCredits(amount) {
   return next;
 }
 
-/** Fração 0–1 por passo das teclas de volume (3%). */
-export const VOLUME_STEP_DELTA = 0.03;
+/** Fração 0–1 por passo das teclas de volume (5%). */
+export const VOLUME_STEP_DELTA = 0.05;
+
+export const DEFAULT_VOLUME_PERCENT = 75;
 
 export function getVolumePercent() {
   const raw = localStorage.getItem(KEYS.VOLUME);
   const value = Number(raw);
-  return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 100;
+  return Number.isFinite(value)
+    ? Math.min(100, Math.max(0, value))
+    : DEFAULT_VOLUME_PERCENT;
 }
 
 export function setVolumePercent(percent) {

@@ -8,17 +8,17 @@ function isTypingTarget(target) {
   return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
 }
 
-const DEBOUNCE_MS = 400;
-const HOLD_START_MS = 520;
-const HOLD_TICK_MS = 140;
+/** Segurar a tecla de volume antes de começar a subir. */
+const HOLD_START_MS = 300;
+/** Intervalo entre cada +5% enquanto segurar. */
+const HOLD_TICK_MS = 800;
 
 /**
- * Atalho físico único de volume (backend: `acao: vol` ou legado vol_mais / vol_menos).
- * - Um clique: +3% ao soltar (após debounce ~400 ms)
- * - Cliques em sequência (janela de debounce): −3% por clique
- * - Manter pressionado: −3% contínuo (início ~520 ms, depois a cada ~140 ms),
- *   inclusive quando o SO emite auto-repeat (event.repeat) — o repeat é tratado
- *   como "tecla ainda pressionada", não como cancelamento do hold
+ * Tecla de volume (`vol` ou legado; na máquina pode estar em `P`).
+ * - Toque curto (soltar antes de 0,3 s): −5%
+ * - Segurar ≥ 0,3 s: +5% e +5% a cada 0,8 s até soltar
+ * - Soltar após pressão longa: para o aumento, sem aplicar o toque curto (−5%)
+ * - `event.repeat` do SO é ignorado (evita comandos duplicados)
  */
 export function useVolumeShortcuts({ teclas = [], enabled = true, onStep }) {
   const onStepRef = useRef(onStep);
@@ -29,19 +29,9 @@ export function useVolumeShortcuts({ teclas = [], enabled = true, onStep }) {
     if (!enabled || !volumeKey || !onStepRef.current) return undefined;
 
     let active = false;
-    let hadRepeat = false;
-    let ticked = false;
-    let lastKeyUpAt = 0;
-    let clickTimer = null;
+    let holdEngaged = false;
     let holdTimer = null;
     let tickTimer = null;
-
-    const clearClickTimer = () => {
-      if (clickTimer) {
-        window.clearTimeout(clickTimer);
-        clickTimer = null;
-      }
-    };
 
     const stopHold = () => {
       if (holdTimer) {
@@ -54,17 +44,11 @@ export function useVolumeShortcuts({ teclas = [], enabled = true, onStep }) {
       }
     };
 
-    // Inicia o decréscimo contínuo (idempotente): usado tanto pelo timer
-    // de hold (botão sem auto-repeat) quanto pelo auto-repeat do SO.
-    const startTicking = () => {
-      if (tickTimer) return;
-      if (holdTimer) {
-        window.clearTimeout(holdTimer);
-        holdTimer = null;
-      }
+    const beginHoldIncrease = () => {
+      holdEngaged = true;
+      onStepRef.current?.(VOLUME_STEP_DELTA);
       tickTimer = window.setInterval(() => {
-        ticked = true;
-        onStepRef.current?.(-VOLUME_STEP_DELTA);
+        onStepRef.current?.(VOLUME_STEP_DELTA);
       }, HOLD_TICK_MS);
     };
 
@@ -73,29 +57,22 @@ export function useVolumeShortcuts({ teclas = [], enabled = true, onStep }) {
     const handleKeyDown = (event) => {
       if (isTypingTarget(event.target)) return;
       if (!matches(event)) return;
-      event.preventDefault();
 
       if (event.repeat) {
-        // Auto-repeat do SO = tecla continua pressionada: garante o
-        // decréscimo contínuo em vez de encerrar o hold.
-        if (active) {
-          hadRepeat = true;
-          startTicking();
-        }
+        event.preventDefault();
         return;
       }
 
       if (active) return;
       active = true;
-      hadRepeat = false;
-      ticked = false;
-
-      clearClickTimer();
+      holdEngaged = false;
       stopHold();
+
+      event.preventDefault();
 
       holdTimer = window.setTimeout(() => {
         holdTimer = null;
-        startTicking();
+        beginHoldIncrease();
       }, HOLD_START_MS);
     };
 
@@ -103,48 +80,25 @@ export function useVolumeShortcuts({ teclas = [], enabled = true, onStep }) {
       if (!active) return;
       if (isTypingTarget(event.target)) return;
       if (!matches(event)) return;
+
       event.preventDefault();
 
-      const wasTicking = ticked;
-      const withRepeat = hadRepeat;
-      const now = Date.now();
-      const isSequence = now - lastKeyUpAt < DEBOUNCE_MS;
-
+      const wasHold = holdEngaged;
       stopHold();
       active = false;
-      hadRepeat = false;
-      ticked = false;
-      lastKeyUpAt = now;
-      clearClickTimer();
+      holdEngaged = false;
 
-      // Segurou: os ticks contínuos já baixaram o volume.
-      if (wasTicking) return;
+      if (wasHold) return;
 
-      // Auto-repeat do SO sem tempo de tick (soltou logo após o repeat).
-      if (withRepeat) {
-        onStepRef.current?.(-VOLUME_STEP_DELTA);
-        return;
-      }
-
-      // Cliques em sequência: cada clique após o primeiro diminui.
-      if (isSequence) {
-        onStepRef.current?.(-VOLUME_STEP_DELTA);
-        return;
-      }
-
-      // Clique único: aumenta ao soltar, após o debounce.
-      clickTimer = window.setTimeout(() => {
-        clickTimer = null;
-        onStepRef.current?.(VOLUME_STEP_DELTA);
-      }, DEBOUNCE_MS);
+      onStepRef.current?.(-VOLUME_STEP_DELTA);
     };
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
 
     return () => {
-      clearClickTimer();
       stopHold();
+      active = false;
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };

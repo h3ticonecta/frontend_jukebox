@@ -57,20 +57,21 @@ Login e `GET /config/` incluem:
 {
   "comportamento_volume": {
     "modo": "unico_botao",
-    "clique_unico": "aumentar",
-    "cliques_repetidos": "diminuir",
-    "pressionar_segurar": "diminuir_continuo"
+    "toque_curto": "diminuir_5",
+    "pressionar_segurar": "aumentar_continuo_5",
+    "passo_percentual": 5
   }
 }
 ```
 
 | Gestão | Efeito no app (`useVolumeShortcuts`) |
 |--------|--------------------------------------|
-| Um clique na tecla `vol` | +3% ao soltar (após debounce ~400 ms) |
-| Cliques em sequência (janela ~400 ms entre cliques) | −3% por clique |
-| Manter pressionado | −3% a cada ~140 ms (início ~520 ms). Auto-repeat do SO (`event.repeat`) é tratado como "tecla pressionada": mantém o decréscimo contínuo — não cancela o hold |
+| Toque curto na tecla `vol` (soltar antes de 0,3 s) | −5% |
+| Manter pressionado ≥ 0,3 s | +5% e +5% a cada 0,8 s até soltar |
+| Soltar após pressão longa | interrompe o aumento; **não** aplica −5% do toque curto |
+| Auto-repeat do SO (`event.repeat`) | ignorado (sem comandos duplicados) |
 
-O front usa a **tecla** de `vol` (ou legado); o JSON só documenta o comportamento esperado.
+Volume inicial padrão **75%** (`DEFAULT_VOLUME_PERCENT`); sempre limitado a 0–100%. O front usa a **tecla** de `vol` (ou legado `vol_mais`/`vol_menos`); na jukebox física pode estar mapeada em `P` — o listener exclui essa tecla das outras ações em `useKeyboardShortcuts`.
 
 ### Vídeo em tela cheia
 
@@ -138,7 +139,7 @@ Valores especiais de exibição:
 | `pular` | Pula faixa e toca próxima da fila |
 | `tocar_cd` | Aliases normalizados no front: `tocar`, `selecionar`, `tocar_faixa`, etc. → `tocar_cd`. **Zona `genres`:** sem artistas e com faixas flat, confirma a 1ª faixa; senão foco no 1º artista. **Zona `albums`:** só desce o foco para a lista e destaca a **1ª faixa** (não toca nem enfileira). **Zona `tracks`:** confirma a faixa focada — com o player livre, toca na hora; com música em reprodução, entra no **final da fila** (não substitui a atual). **Zona `pix`:** abre o modal PIX. Não enfileira o álbum inteiro |
 | `pix` | Abre o modal PIX (se o backend cadastrar essa ação nas teclas da máquina) |
-| `vol` | Um clique +3%; cliques em sequência / segurar −3% contínuo (ver `useVolumeShortcuts`, passo `VOLUME_STEP_DELTA` em `storage.js`). Cada mudança abre o `VolumePopup` central com o percentual e a barra segmentada — permanece visível enquanto a tecla é segurada e some ~1,6 s após a última alteração |
+| `vol` | Toque curto −5%; segurar ≥0,3 s sobe +5% a cada 0,8 s (ver `useVolumeShortcuts`, passo `VOLUME_STEP_DELTA` = 5% em `storage.js`). Cada mudança abre o `VolumePopup` central — some ~1,6 s após a última alteração |
 | `cancelar` | Fecha painéis e limpa erros |
 
 ### Zonas de foco (`useJukeboxKeyboard`)
