@@ -1,6 +1,7 @@
 const DB_NAME = 'jukebox_persist';
 const DB_VERSION = 1;
 const STORE = 'credits';
+const SNAPSHOT_KEY = '__snapshot__';
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -52,6 +53,90 @@ export async function idbSetCreditsBalance(maquinaKey, balance) {
     try {
       const tx = db.transaction(STORE, 'readwrite');
       tx.objectStore(STORE).put(value, String(maquinaKey));
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  } catch {
+    // quota / modo privado
+  }
+}
+
+export async function idbGetCreditsBalanceMax(maquinaKeys) {
+  const keys = Array.isArray(maquinaKeys) ? maquinaKeys.filter(Boolean) : [];
+  let max = null;
+  for (const key of keys) {
+    const value = await idbGetCreditsBalance(key);
+    if (value == null) continue;
+    max = max == null ? value : Math.max(max, value);
+  }
+  return max;
+}
+
+export async function idbSetCreditsBalanceAll(maquinaKeys, balance) {
+  const keys = [...new Set((maquinaKeys || []).filter(Boolean).map(String))];
+  if (keys.length === 0) return;
+  const value = Math.max(0, Math.round(Number(balance) || 0));
+  try {
+    const db = await openDb();
+    try {
+      const tx = db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      for (const key of keys) {
+        store.put(value, key);
+      }
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  } catch {
+    // quota / modo privado
+  }
+}
+
+export async function idbGetCreditsSnapshot() {
+  try {
+    const db = await openDb();
+    try {
+      const tx = db.transaction(STORE, 'readonly');
+      const raw = await requestToPromise(tx.objectStore(STORE).get(SNAPSHOT_KEY));
+      if (!raw || typeof raw !== 'object') return null;
+      const balance = Number(raw.balance);
+      if (!Number.isFinite(balance) || balance < 0) return null;
+      return {
+        id: raw.id != null && raw.id !== '' ? String(raw.id) : null,
+        usuario: raw.usuario ? String(raw.usuario) : null,
+        balance,
+      };
+    } finally {
+      db.close();
+    }
+  } catch {
+    return null;
+  }
+}
+
+export async function idbSetCreditsSnapshot({ id, usuario, balance }) {
+  const value = Math.max(0, Math.round(Number(balance) || 0));
+  try {
+    const db = await openDb();
+    try {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(
+        {
+          id: id != null && id !== '' ? String(id) : null,
+          usuario: usuario ? String(usuario) : null,
+          balance: value,
+          at: Date.now(),
+        },
+        SNAPSHOT_KEY
+      );
       await new Promise((resolve, reject) => {
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);

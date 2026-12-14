@@ -40,6 +40,7 @@ import {
   getCreditsBalance,
   getPersistedQueue,
   hydrateCreditsBalance,
+  requestCreditsStoragePersist,
   promoteQueueItemToFront,
   queueItemsMatch,
   removeFirstQueueMatch,
@@ -129,15 +130,18 @@ function JukeboxApp() {
 
   useEffect(() => {
     if (!token) return undefined;
+    requestCreditsStoragePersist();
     const flush = () => flushCreditsPersistence();
     window.addEventListener('beforeunload', flush);
     const onHide = () => {
       if (document.visibilityState === 'hidden') flush();
     };
     document.addEventListener('visibilitychange', onHide);
+    const intervalId = window.setInterval(flush, 15000);
     return () => {
       window.removeEventListener('beforeunload', flush);
       document.removeEventListener('visibilitychange', onHide);
+      window.clearInterval(intervalId);
     };
   }, [token]);
 

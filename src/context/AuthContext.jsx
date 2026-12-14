@@ -10,6 +10,8 @@ import {
   getMaquinaInfo,
   getMaquinaToken,
   getMaquinaTeclas,
+  hydrateCreditsBalance,
+  requestCreditsStoragePersist,
   setMaquinaSession,
   patchMaquinaInfo,
   updateMaquinaTeclas,
@@ -125,6 +127,12 @@ export function AuthProvider({ children }) {
     return startMaquinaConfigSync({
       pull: (opts) => refreshRef.current?.(opts),
     });
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    requestCreditsStoragePersist();
+    void hydrateCreditsBalance();
   }, [token]);
 
   const login = useCallback(

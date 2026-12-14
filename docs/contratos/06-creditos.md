@@ -98,9 +98,13 @@ handleAddToQueue(track)
 |-------|----------|
 | `jukebox_credits_by_maquina` | JSON `{ "<maquina_id>": saldo, "u:<usuario>": saldo }` |
 | `jukebox_credits_balance` | Legado espelhado (último saldo gravado) |
-| IndexedDB `jukebox_persist` / `credits` | Backup por chave de máquina |
+| IndexedDB `jukebox_persist` / `credits` | Backup por chave (`id`, `u:<usuario>`, `default`) + snapshot `__snapshot__` |
 
-Funções: `getCreditsBalance()`, `setCreditsBalance()`, `addCredits()`, `deductCredits()`, `hydrateCreditsBalance()`, `flushCreditsPersistence()` em `src/lib/storage.js`.
+Leitura usa o **maior** saldo entre todas as chaves da máquina, legado `jukebox_credits_balance` e IndexedDB (evita `0` em uma chave mascarar saldo válido em outra).
+
+Gravação espelha o saldo em **todas** as chaves; flush no `visibilitychange`, `beforeunload` e a cada **15 s**; `navigator.storage.persist()` no boot.
+
+Funções: `getCreditsBalance()`, `setCreditsBalance()`, `addCredits()`, `deductCredits()`, `hydrateCreditsBalance()`, `flushCreditsPersistence()`, `requestCreditsStoragePersist()` em `src/lib/storage.js`.
 
 Logout da máquina **não** apaga créditos (mesma chave ao entrar de novo).
 

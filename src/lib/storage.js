@@ -1,4 +1,9 @@
-import { idbGetCreditsBalance, idbSetCreditsBalance } from './idbCredits';
+import {
+  idbGetCreditsBalanceMax,
+  idbGetCreditsSnapshot,
+  idbSetCreditsBalanceAll,
+  idbSetCreditsSnapshot,
+} from './idbCredits';
 
 const KEYS = {
   TOKEN: 'jukebox_maquina_token',
@@ -138,6 +143,52 @@ export function resolveMaquinaCreditsKey() {
   return null;
 }
 
+/** Chaves onde o saldo desta máquina pode ter sido gravado (id, usuário, default). */
+export function listMaquinaCreditKeys() {
+  const info = getMaquinaInfo();
+  const keys = [];
+  if (info?.id != null && info.id !== '') keys.push(String(info.id));
+  if (info?.usuario) keys.push(`u:${info.usuario}`);
+  keys.push('default');
+  return [...new Set(keys)];
+}
+
+function snapshotMatchesMachine(snap) {
+  if (!snap) return false;
+  const info = getMaquinaInfo();
+  if (snap.id && info?.id != null && String(info.id) === snap.id) return true;
+  if (snap.usuario && info?.usuario && snap.usuario === info.usuario) return true;
+  return false;
+}
+
+function readLocalCreditsMax() {
+  const map = readCreditsByMaquinaMap();
+  const keys = listMaquinaCreditKeys();
+  let max = null;
+  for (const key of keys) {
+    if (map[key] == null) continue;
+    const n = Number(map[key]);
+    if (!Number.isFinite(n) || n < 0) continue;
+    max = max == null ? n : Math.max(max, n);
+  }
+  const legacy = readLegacyCreditsBalance();
+  if (legacy != null) {
+    max = max == null ? legacy : Math.max(max, legacy);
+  }
+  return max ?? 0;
+}
+
+function persistCreditsToIdb(balance) {
+  const keys = listMaquinaCreditKeys();
+  const info = getMaquinaInfo();
+  void idbSetCreditsBalanceAll(keys, balance);
+  void idbSetCreditsSnapshot({
+    id: info?.id,
+    usuario: info?.usuario,
+    balance,
+  });
+}
+
 function readCreditsByMaquinaMap() {
   const raw = localStorage.getItem(KEYS.CREDITS_BY_MAQUINA);
   if (!raw) return {};
@@ -161,29 +212,19 @@ function readLegacyCreditsBalance() {
 
 /** Saldo persistido (localStorage por máquina + legado global). */
 export function getCreditsBalance() {
-  const key = resolveMaquinaCreditsKey();
-  const map = readCreditsByMaquinaMap();
-  if (key && map[key] != null) {
-    const scoped = Number(map[key]);
-    if (Number.isFinite(scoped) && scoped >= 0) return scoped;
-  }
-  const legacy = readLegacyCreditsBalance();
-  if (legacy != null) return legacy;
-  if (key && map.default != null) {
-    const fallback = Number(map.default);
-    if (Number.isFinite(fallback) && fallback >= 0) return fallback;
-  }
-  return 0;
+  return readLocalCreditsMax();
 }
 
 export function setCreditsBalance(balance) {
   const value = Math.max(0, Math.round(Number(balance) || 0));
-  const key = resolveMaquinaCreditsKey() || 'default';
+  const keys = listMaquinaCreditKeys();
   const map = readCreditsByMaquinaMap();
-  map[key] = value;
+  for (const key of keys) {
+    map[key] = value;
+  }
   writeCreditsByMaquinaMap(map);
   localStorage.setItem(KEYS.CREDITS, String(value));
-  void idbSetCreditsBalance(key, value);
+  persistCreditsToIdb(value);
 }
 
 export function addCredits(amount) {
@@ -203,24 +244,20 @@ export function deductCredits(amount) {
  * Usa o maior saldo válido e grava nos dois lugares.
  */
 export async function hydrateCreditsBalance() {
-  const key = resolveMaquinaCreditsKey() || 'default';
-  const map = readCreditsByMaquinaMap();
-  let fromLocal = key && map[key] != null ? Number(map[key]) : null;
-  if (!Number.isFinite(fromLocal) || fromLocal < 0) fromLocal = null;
-  const legacy = readLegacyCreditsBalance();
-  if (legacy != null) {
-    fromLocal = fromLocal == null ? legacy : Math.max(fromLocal, legacy);
+  const keys = listMaquinaCreditKeys();
+  const fromLocal = readLocalCreditsMax();
+  let fromIdb = await idbGetCreditsBalanceMax(keys);
+  const snap = await idbGetCreditsSnapshot();
+  if (snapshotMatchesMachine(snap)) {
+    fromIdb = fromIdb == null ? snap.balance : Math.max(fromIdb, snap.balance);
   }
-  if (fromLocal == null) fromLocal = 0;
-
-  const fromIdb = await idbGetCreditsBalance(key);
   const merged = Math.max(fromLocal, fromIdb ?? 0);
 
   const current = getCreditsBalance();
   if (merged !== current) {
     setCreditsBalance(merged);
-  } else if (merged > 0 && fromIdb !== merged) {
-    await idbSetCreditsBalance(key, merged);
+  } else if (merged > 0) {
+    persistCreditsToIdb(merged);
   }
 
   return merged;
@@ -228,8 +265,13 @@ export async function hydrateCreditsBalance() {
 
 /** Garante cópia no IndexedDB antes de fechar o app (kiosk). */
 export function flushCreditsPersistence() {
-  const key = resolveMaquinaCreditsKey() || 'default';
-  void idbSetCreditsBalance(key, getCreditsBalance());
+  persistCreditsToIdb(getCreditsBalance());
+}
+
+/** Pede ao Chromium que não descarte IndexedDB/localStorage (quiosque). */
+export function requestCreditsStoragePersist() {
+  if (typeof navigator === 'undefined' || !navigator.storage?.persist) return;
+  void navigator.storage.persist().catch(() => {});
 }
 
 /** Fração 0–1 por passo das teclas de volume (5%). */
