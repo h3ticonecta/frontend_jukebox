@@ -7,11 +7,12 @@
 - `src/lib/creditInsertMessage.js` — `mensagemInsercaoCredito()` (texto do toast)
 - `src/App.jsx` — `handleInsertCredit()`, `registrarInsercaoFisica()`, tabela `buildValorCreditosMap`
 - `src/lib/creditosConcedidos.js` — `resolveCreditosConcedidos()` (moeda, cédula, PIX)
-- `src/lib/storage.js` — saldo em `localStorage`
+- `src/lib/storage.js` — saldo por máquina (`localStorage`) + `hydrateCreditsBalance()`
+- `src/lib/idbCredits.js` — backup do saldo em IndexedDB (sobrevive a alguns perfis kiosk)
 
 ## Descrição
 
-Créditos são a moeda para tocar músicas. O backend **registra inserções**; o saldo exibido é **gerenciado no frontend** (`localStorage`).
+Créditos são a moeda para tocar músicas. O backend **registra inserções**; o saldo exibido é **gerenciado no frontend** (`localStorage` por `maquina_id` + backup IndexedDB). Ao abrir o app, `hydrateCreditsBalance()` reconcilia os dois e mantém o maior valor válido.
 
 ## Status
 
@@ -93,11 +94,15 @@ handleAddToQueue(track)
 
 ## Persistência local
 
-| Chave | Conteúdo |
+| Chave / store | Conteúdo |
 |-------|----------|
-| `jukebox_credits_balance` | Saldo numérico |
+| `jukebox_credits_by_maquina` | JSON `{ "<maquina_id>": saldo, "u:<usuario>": saldo }` |
+| `jukebox_credits_balance` | Legado espelhado (último saldo gravado) |
+| IndexedDB `jukebox_persist` / `credits` | Backup por chave de máquina |
 
-Funções: `getCreditsBalance()`, `addCredits()`, `deductCredits()` em `src/lib/storage.js`.
+Funções: `getCreditsBalance()`, `setCreditsBalance()`, `addCredits()`, `deductCredits()`, `hydrateCreditsBalance()`, `flushCreditsPersistence()` em `src/lib/storage.js`.
+
+Logout da máquina **não** apaga créditos (mesma chave ao entrar de novo).
 
 ---
 

@@ -36,8 +36,10 @@ import {
   addCredits,
   deductCredits,
   ensureQueueEntryId,
+  flushCreditsPersistence,
   getCreditsBalance,
   getPersistedQueue,
+  hydrateCreditsBalance,
   promoteQueueItemToFront,
   queueItemsMatch,
   removeFirstQueueMatch,
@@ -112,6 +114,32 @@ function JukeboxApp() {
   useEffect(() => {
     setSessionQueue(queue);
   }, [queue]);
+
+  // Boot / reinício: restaura saldo do localStorage + IndexedDB (por máquina).
+  useEffect(() => {
+    if (!token) return undefined;
+    let cancelled = false;
+    void hydrateCreditsBalance().then((balance) => {
+      if (!cancelled) setCredits(balance);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, machine?.id, machine?.usuario]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    const flush = () => flushCreditsPersistence();
+    window.addEventListener('beforeunload', flush);
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('beforeunload', flush);
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, [token]);
 
   const playFromPlaylist = useCallback(async (track) => {
     if (!track) {
