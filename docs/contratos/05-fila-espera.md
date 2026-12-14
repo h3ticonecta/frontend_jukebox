@@ -5,7 +5,8 @@
 - `src/components/jukebox/WaitQueuePanel.jsx`
 - `src/components/jukebox/PlayerBar.jsx` — contador "em espera"
 - `src/App.jsx` — `queue` (estado React + `localStorage`)
-- `src/lib/storage.js` — `getSessionQueue()`, `queueEntryId`, `setSessionCurrentSong()`
+- `src/lib/storage.js` — `getSessionQueue()`, `commit` síncrono via `setSessionQueue()`, `hydrateSessionQueue()`, `setSessionCurrentSong()`
+- `src/lib/idbCredits.js` — store IndexedDB `session` (fila + faixa atual por máquina)
 - `src/lib/queueMediaCache.js` — pré-cache das próximas 5 faixas
 - `public/sw.js` — Cache Storage (áudios da fila + capas R2)
 
@@ -23,14 +24,14 @@ Exibe músicas aguardando reprodução e a faixa **tocando agora** com equalizad
 | Destaque ao pressionar tecla "fila" | ✅ |
 | Pular faixa (tecla + player) | ✅ |
 | Persistência / API backend | ❌ |
-| Fila persistida (`localStorage`, sobrevive reboot) | ✅ |
+| Fila persistida (`localStorage` + IndexedDB, sobrevive reboot) | ✅ |
 | Autoplay ao religar a máquina (retry até iniciar) | ✅ |
 | Retomada se o player falhou mas ainda mostra faixa (0:00) | ✅ |
 | `media_url`/`cover_url` da fila atualizados pelo cache IDB ao tocar | ✅ |
 | Pré-cache das próximas 5 faixas (Cache Storage) | ✅ |
 | Sincronização entre terminais | ❌ |
 
-> A fila **não** está no backend. Metadados ficam em `localStorage` (`jukebox_session_queue`). A faixa **em reprodução** permanece na posição 0 da fila (`playbackStarted: true`), para não perder a música se a máquina desligar no meio. `jukebox_session_current_song` é espelho auxiliar para reboot. Ao reiniciar, a fila inteira é restaurada e o app retoma `fila[0]` sem remover itens. Se a mídia falhar ao carregar, o player **não** mantém faixa fantasma: limpa o estado, remove `fila[0]` e tenta a próxima (retry automático continua enquanto `0:00` e fila > 0). Antes de tocar, `refreshTrackFromCatalog` reconcilia `media_url` e capa com o cache offline (IndexedDB). O áudio das próximas **5** faixas (+ a que está tocando) é pré-baixado no Cache Storage via Service Worker — **não** a biblioteca inteira. Vídeos (MP4) **não** entram no pré-cache (arquivos grandes demais para baixar em lote): o player faz streaming direto do `media_url`.
+> A fila **não** está no backend. Metadados ficam em `localStorage` (`jukebox_session_queue`) com backup em IndexedDB (`jukebox_persist` / store `session`, por `maquina_id`). Cada alteração na fila grava **na hora** (`commitQueue` → `setSessionQueue`); flush a cada 15 s junto com créditos. No boot, `hydrateSessionQueue()` usa a fila **mais longa** entre local e IDB (evita ficar só com a faixa atual se o `localStorage` perder itens no reboot). A faixa **em reprodução** permanece na posição 0 da fila (`playbackStarted: true`). `jukebox_session_current_song` é espelho auxiliar. A retomada automática espera `queueReady` após o hydrate. Se a mídia falhar ao carregar, o player **não** mantém faixa fantasma: limpa o estado, remove `fila[0]` e tenta a próxima. Antes de tocar, `refreshTrackFromCatalog` reconcilia `media_url` e capa com o cache offline (IndexedDB). Pré-cache das próximas **5** faixas no Cache Storage via Service Worker; MP4 em streaming direto.
 
 ---
 

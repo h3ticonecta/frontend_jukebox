@@ -1,8 +1,10 @@
 import {
   idbGetCreditsBalanceMax,
   idbGetCreditsSnapshot,
+  idbGetPlaybackSession,
   idbSetCreditsBalanceAll,
   idbSetCreditsSnapshot,
+  idbSetPlaybackSession,
 } from './idbCredits';
 
 const KEYS = {
@@ -427,40 +429,93 @@ export function getSessionQueue() {
   return normalizePersistedQueue(Array.isArray(data) ? data : []);
 }
 
-/** Fila persistida com a faixa em reprodução sempre na posição 0 (se existir). */
-export function getPersistedQueue() {
-  let queue = getSessionQueue();
-  const savedCurrent = getSessionCurrentSong();
+function resolvePlaybackMachineKey() {
+  return resolveMaquinaCreditsKey() || 'default';
+}
+
+function persistPlaybackSessionToIdb() {
+  const key = resolvePlaybackMachineKey();
+  void idbSetPlaybackSession(key, {
+    queue: getSessionQueue(),
+    currentSong: getSessionCurrentSong(),
+  });
+}
+
+/** Garante faixa em reprodução na posição 0 quando há `currentSong` salvo. */
+export function reconcileQueueWithCurrent(queue, savedCurrent) {
+  let items = normalizePersistedQueue(Array.isArray(queue) ? queue : []);
   if (!savedCurrent?.media_url) {
-    return queue;
+    return items;
   }
 
   let existingIndex = -1;
   if (savedCurrent.queueEntryId) {
-    existingIndex = queue.findIndex((item) => item.queueEntryId === savedCurrent.queueEntryId);
+    existingIndex = items.findIndex((item) => item.queueEntryId === savedCurrent.queueEntryId);
   }
   if (existingIndex === -1) {
     const currentId = trackIdentity(savedCurrent);
-    existingIndex = queue.findIndex((item) => trackIdentity(item) === currentId);
+    existingIndex = items.findIndex((item) => trackIdentity(item) === currentId);
   }
 
   if (existingIndex === -1) {
-    queue = [{ ...savedCurrent, playbackStarted: true }, ...queue];
+    items = [{ ...savedCurrent, playbackStarted: true }, ...items];
   } else if (existingIndex > 0) {
-    const [current] = queue.splice(existingIndex, 1);
-    queue = [{ ...current, playbackStarted: true }, ...queue];
+    const next = [...items];
+    const [current] = next.splice(existingIndex, 1);
+    items = [{ ...current, playbackStarted: true }, ...next];
   } else {
-    queue = [{ ...queue[0], ...savedCurrent, playbackStarted: true }, ...queue.slice(1)];
+    items = [{ ...items[0], ...savedCurrent, playbackStarted: true }, ...items.slice(1)];
   }
 
-  setSessionQueue(queue);
-  return queue;
+  return items;
+}
+
+/** Fila persistida com a faixa em reprodução sempre na posição 0 (se existir). */
+export function getPersistedQueue() {
+  const reconciled = reconcileQueueWithCurrent(getSessionQueue(), getSessionCurrentSong());
+  setSessionQueue(reconciled);
+  return reconciled;
 }
 
 export function setSessionQueue(queue) {
   const items = normalizePersistedQueue(queue || []);
   localStorage.setItem(PERSISTENT_KEYS.QUEUE, JSON.stringify(items));
   setShouldResumePlayback(items.length > 0);
+  persistPlaybackSessionToIdb();
+}
+
+/**
+ * Após boot: se o localStorage perdeu itens da fila, restaura do IndexedDB.
+ */
+export async function hydrateSessionQueue() {
+  const key = resolvePlaybackMachineKey();
+  const localQueue = getSessionQueue();
+  const localCurrent = getSessionCurrentSong();
+  const remote = await idbGetPlaybackSession(key);
+
+  let queue = localQueue;
+  if (remote?.queue?.length > localQueue.length) {
+    queue = normalizePersistedQueue(remote.queue);
+    localStorage.setItem(PERSISTENT_KEYS.QUEUE, JSON.stringify(queue));
+    setShouldResumePlayback(queue.length > 0);
+  }
+
+  let current = localCurrent;
+  if (remote?.currentSong?.media_url) {
+    if (!localCurrent?.media_url || queue.length > localQueue.length) {
+      current = remote.currentSong;
+      setSessionCurrentSong(current);
+    }
+  }
+
+  const reconciled = reconcileQueueWithCurrent(queue, current);
+  setSessionQueue(reconciled);
+  return reconciled;
+}
+
+/** Garante fila + faixa atual no IndexedDB (quiosque). */
+export function flushPlaybackPersistence() {
+  persistPlaybackSessionToIdb();
 }
 
 export function getSessionCurrentSong() {
@@ -472,9 +527,11 @@ export function getSessionCurrentSong() {
 export function setSessionCurrentSong(song) {
   if (!song) {
     localStorage.removeItem(PERSISTENT_KEYS.CURRENT_SONG);
+    persistPlaybackSessionToIdb();
     return;
   }
   localStorage.setItem(PERSISTENT_KEYS.CURRENT_SONG, JSON.stringify(song));
+  persistPlaybackSessionToIdb();
 }
 
 export function shouldResumePlayback() {

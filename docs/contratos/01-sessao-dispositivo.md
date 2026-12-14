@@ -134,6 +134,7 @@ Arquivos: `src/lib/maquinaConfigSync.js` (`TECLAS_POLL_MS = 5 * 60 * 1000`), `Au
 | Timestamp da última consulta à biblioteca | `jukebox_library_fetched_at` |
 | Volume | `jukebox_volume_percent` |
 | Créditos locais | `jukebox_credits_by_maquina` + `jukebox_credits_balance` (legado); backup IndexedDB `jukebox_persist` |
+| Fila / tocando agora | `jukebox_session_queue`, `jukebox_session_current_song`; backup IndexedDB store `session` |
 
 Logout (`clearMaquinaSession`) remove token, info, último foco e flags de sync. O catálogo IndexedDB também é apagado (`idbClearCatalog`).
 

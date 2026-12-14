@@ -1,6 +1,7 @@
 const DB_NAME = 'jukebox_persist';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = 'credits';
+const STORE_SESSION = 'session';
 const SNAPSHOT_KEY = '__snapshot__';
 
 function openDb() {
@@ -14,6 +15,9 @@ function openDb() {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE)) {
         db.createObjectStore(STORE);
+      }
+      if (!db.objectStoreNames.contains(STORE_SESSION)) {
+        db.createObjectStore(STORE_SESSION);
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -119,6 +123,53 @@ export async function idbGetCreditsSnapshot() {
     }
   } catch {
     return null;
+  }
+}
+
+export async function idbGetPlaybackSession(machineKey) {
+  if (!machineKey) return null;
+  try {
+    const db = await openDb();
+    try {
+      const tx = db.transaction(STORE_SESSION, 'readonly');
+      const raw = await requestToPromise(tx.objectStore(STORE_SESSION).get(String(machineKey)));
+      if (!raw || typeof raw !== 'object') return null;
+      const queue = Array.isArray(raw.queue) ? raw.queue : [];
+      const currentSong =
+        raw.currentSong && typeof raw.currentSong === 'object' ? raw.currentSong : null;
+      return { queue, currentSong };
+    } finally {
+      db.close();
+    }
+  } catch {
+    return null;
+  }
+}
+
+export async function idbSetPlaybackSession(machineKey, { queue, currentSong }) {
+  if (!machineKey) return;
+  const items = Array.isArray(queue) ? queue : [];
+  try {
+    const db = await openDb();
+    try {
+      const tx = db.transaction(STORE_SESSION, 'readwrite');
+      tx.objectStore(STORE_SESSION).put(
+        {
+          queue: items,
+          currentSong: currentSong && typeof currentSong === 'object' ? currentSong : null,
+          at: Date.now(),
+        },
+        String(machineKey)
+      );
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  } catch {
+    // quota / modo privado
   }
 }
 

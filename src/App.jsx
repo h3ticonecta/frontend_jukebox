@@ -37,9 +37,11 @@ import {
   deductCredits,
   ensureQueueEntryId,
   flushCreditsPersistence,
+  flushPlaybackPersistence,
   getCreditsBalance,
   getPersistedQueue,
   hydrateCreditsBalance,
+  hydrateSessionQueue,
   requestCreditsStoragePersist,
   promoteQueueItemToFront,
   queueItemsMatch,
@@ -82,6 +84,7 @@ function JukeboxApp() {
   const library = useLibrary(token);
 
   const [queue, setQueue] = useState(() => getPersistedQueue());
+  const [queueReady, setQueueReady] = useState(false);
   const [credits, setCredits] = useState(() => getCreditsBalance());
   const [actionError, setActionError] = useState(null);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -112,9 +115,13 @@ function JukeboxApp() {
   queueRef.current = queue;
   tracksRef.current = library.tracks;
 
-  useEffect(() => {
-    setSessionQueue(queue);
-  }, [queue]);
+  const commitQueue = useCallback((updater) => {
+    setQueue((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      setSessionQueue(next);
+      return next;
+    });
+  }, []);
 
   // Boot / reinício: restaura saldo do localStorage + IndexedDB (por máquina).
   useEffect(() => {
@@ -129,9 +136,31 @@ function JukeboxApp() {
   }, [token, machine?.id, machine?.usuario]);
 
   useEffect(() => {
+    if (!token) {
+      setQueueReady(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setQueueReady(false);
+    void hydrateSessionQueue().then((restored) => {
+      if (cancelled) return;
+      if (Array.isArray(restored)) {
+        setQueue(restored);
+      }
+      setQueueReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, machine?.id, machine?.usuario]);
+
+  useEffect(() => {
     if (!token) return undefined;
     requestCreditsStoragePersist();
-    const flush = () => flushCreditsPersistence();
+    const flush = () => {
+      flushCreditsPersistence();
+      flushPlaybackPersistence();
+    };
     window.addEventListener('beforeunload', flush);
     const onHide = () => {
       if (document.visibilityState === 'hidden') flush();
@@ -162,8 +191,8 @@ function JukeboxApp() {
   }, [library.selectedAlbum, library.selectedGenre]);
 
   const markPlayingInQueue = useCallback((track) => {
-    setQueue((prev) => promoteQueueItemToFront(prev, track));
-  }, []);
+    commitQueue((prev) => promoteQueueItemToFront(prev, track));
+  }, [commitQueue]);
 
   const playTrack = useCallback(
     async (track, { fromQueue = false, resume = false } = {}) => {
@@ -223,7 +252,7 @@ function JukeboxApp() {
           markPlayingInQueue(queueEntry);
         } else {
           // Reprodução direta pela lista: substitui a fila — não tocar as próximas faixas do álbum.
-          setQueue([queueEntry]);
+          commitQueue([queueEntry]);
         }
         return true;
       } catch (err) {
@@ -269,7 +298,7 @@ function JukeboxApp() {
         ? waiting.slice(1)
         : removeFirstQueueMatch(waiting, current);
 
-    setQueue(rest);
+    commitQueue(rest);
 
     if (rest.length === 0) {
       player.clearCurrentSong();
@@ -280,20 +309,20 @@ function JukeboxApp() {
     if (!played) {
       player.clearCurrentSong();
     }
-  }, [playTrack]);
+  }, [playTrack, commitQueue]);
 
   const handleMediaError = useCallback(async () => {
     setActionError('Não foi possível carregar o áudio. Avançando para a próxima faixa.');
     const waiting = queueRef.current;
     const rest = waiting.length > 0 ? waiting.slice(1) : [];
-    setQueue(rest);
+    commitQueue(rest);
     audioRefHolder.current?.clearCurrentSong();
     if (rest.length === 0) return;
     const played = await playTrack(rest[0], { fromQueue: true });
     if (!played) {
       audioRefHolder.current?.clearCurrentSong();
     }
-  }, [playTrack]);
+  }, [playTrack, commitQueue]);
 
   const audio = useAudioPlayer({
     onEnded: handlePlayNext,
@@ -341,7 +370,9 @@ function JukeboxApp() {
   useEffect(() => {
     const needsAutoResume =
       !audio.currentSong || (!audio.isPlaying && audio.currentTime < 0.5);
-    if (!token || !audio.isAudioReady || queue.length === 0 || !needsAutoResume) return undefined;
+    if (!token || !queueReady || !audio.isAudioReady || queue.length === 0 || !needsAutoResume) {
+      return undefined;
+    }
 
     let cancelled = false;
     let retryTimer = null;
@@ -366,6 +397,7 @@ function JukeboxApp() {
     };
   }, [
     token,
+    queueReady,
     audio.isAudioReady,
     queue.length,
     audio.currentSong,
@@ -742,7 +774,7 @@ function JukeboxApp() {
         queueRef.current.length
       );
       let playTarget = null;
-      setQueue((prev) => {
+      commitQueue((prev) => {
         const next = [...prev, queuedTrack];
         if (!audioRefHolder.current?.currentSong) {
           playTarget = prev.length > 0 ? prev[0] : queuedTrack;
@@ -757,7 +789,7 @@ function JukeboxApp() {
         playTrack(playTarget, options);
       }
     },
-    [token, library.selectedAlbum, library.selectedGenre, playTrack]
+    [token, library.selectedAlbum, library.selectedGenre, playTrack, commitQueue]
   );
 
   const handlePlay = useCallback(
